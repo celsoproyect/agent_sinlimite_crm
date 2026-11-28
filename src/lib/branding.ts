@@ -3,7 +3,7 @@
  * fresh deployment hasn't been migrated/seeded yet). A super admin
  * overrides these at runtime from /super-admin; see migrations 040, 061.
  */
-export const DEFAULT_COMPANY_NAME = "Sin Limite IA";
+export const DEFAULT_COMPANY_NAME = "Agentes Sin Límite";
 export const DEFAULT_LOGO_URL = "/logo.png";
 
 export interface PlatformBranding {

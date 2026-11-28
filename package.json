@@ -4,7 +4,7 @@
   "private": true,
   "description": "CRM de WhatsApp con IA construido sobre Next.js y Supabase — bandeja compartida, contactos, pipelines de ventas, broadcasts y automatizaciones sin código.",
   "license": "MIT",
-  "author": "Sin Limite IA",
+  "author": "Infra 360 TI SRL",
   "homepage": "https://github.com/celsoproyect/agent_sinlimite_crm",
   "repository": {
     "type": "git",

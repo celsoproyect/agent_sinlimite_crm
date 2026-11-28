@@ -11,6 +11,7 @@ import {
   type InstagramProfile,
 } from '@/lib/instagram/api'
 import { isMissingTable } from '@/lib/instagram/connection'
+import { cancelScheduledInstagramPurge } from '@/lib/instagram/data-deletion'
 
 // Instagram redirects here after consent: code → long-lived token, the
 // professional account's profile, webhook subscription, then the
@@ -63,27 +64,31 @@ export async function GET(request: Request) {
   }
 
   const now = new Date()
-  const { data, error } = await db
-    .from('instagram_connections')
-    .upsert(
-      {
-        account_id: state.accountId,
-        ig_user_id: profile.igUserId,
-        username: profile.username,
-        name: profile.name,
-        profile_picture_url: profile.profilePictureUrl,
-        access_token: encrypt(token.accessToken),
-        token_expires_at: token.expiresIn ? new Date(now.getTime() + token.expiresIn * 1000).toISOString() : null,
-        token_refreshed_at: now.toISOString(),
-        connected_by: state.userId,
-        updated_at: now.toISOString(),
-      },
-      { onConflict: 'account_id' },
-    )
-    .select('account_id')
+  const row: Record<string, unknown> = {
+    account_id: state.accountId,
+    ig_user_id: profile.igUserId,
+    app_user_id: profile.appUserId,
+    username: profile.username,
+    name: profile.name,
+    profile_picture_url: profile.profilePictureUrl,
+    access_token: encrypt(token.accessToken),
+    token_expires_at: token.expiresIn ? new Date(now.getTime() + token.expiresIn * 1000).toISOString() : null,
+    token_refreshed_at: now.toISOString(),
+    connected_by: state.userId,
+    updated_at: now.toISOString(),
+  }
+  const save = () => db.from('instagram_connections').upsert(row, { onConflict: 'account_id' }).select('account_id')
+  let { data, error } = await save()
+  // app_user_id arrives with migration 084.
+  if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+    delete row.app_user_id
+    ;({ data, error } = await save())
+  }
   if (error || !data?.length) {
     console.error('[instagram] saving the connection failed:', error)
     return back(isMissingTable(error) ? 'migration' : 'error')
   }
+  // Reconnecting the same account keeps its history (no purge).
+  await cancelScheduledInstagramPurge(db, state.accountId, profile.igUserId)
   return back('connected')
 }

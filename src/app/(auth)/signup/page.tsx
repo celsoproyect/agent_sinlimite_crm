@@ -3,9 +3,10 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { authErrorMessage } from "../auth-error-message";
 import { createClient } from "@/lib/supabase/client";
+import { LEGAL_OWNER, legalUrl } from "@/lib/legal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,6 +69,7 @@ function SignupPageInner() {
   // step after verifying instead of being dropped on /dashboard.
   const inviteToken = searchParams.get("invite");
   const t = useTranslations("AuthPages");
+  const locale = useLocale();
   const tErr = useTranslations("AuthErrors");
 
   const [gate, setGate] = useState<Gate>(
@@ -355,6 +357,21 @@ function SignupPageInner() {
             >
               {loading ? t("creating") : t("createAccount")}
             </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              {t.rich("acceptLegal", {
+                owner: LEGAL_OWNER,
+                terms: (chunks) => (
+                  <a href={legalUrl("terms", locale)} target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary/80">
+                    {chunks}
+                  </a>
+                ),
+                privacy: (chunks) => (
+                  <a href={legalUrl("privacy", locale)} target="_blank" rel="noopener noreferrer" className="text-primary hover:text-primary/80">
+                    {chunks}
+                  </a>
+                ),
+              })}
+            </p>
           </form>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">

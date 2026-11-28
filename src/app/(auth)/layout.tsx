@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { LegalFooter } from "@/components/layout/legal-footer";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 
 // Shared metadata for auth pages (login / signup / forgot-password).
@@ -28,6 +29,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <LocaleSwitcher className="bg-card/80 shadow-sm ring-1 ring-border backdrop-blur" />
       </div>
       {children}
+      <LegalFooter className="-mt-4 bg-background" />
     </>
   );
 }

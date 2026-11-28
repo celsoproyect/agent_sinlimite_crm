@@ -1,4 +1,6 @@
-# Sin Limite IA
+# Agentes Sin Límite
+
+Agentes Sin Límite es una marca y un producto de Infra 360 TI SRL (RNC 132956168).
 
 > CRM de WhatsApp con IA — bandeja compartida, contactos, pipelines de
 > ventas, broadcasts y automatizaciones sin código.

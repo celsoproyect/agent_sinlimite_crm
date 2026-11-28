@@ -177,6 +177,8 @@ async function graph(
 export interface InstagramProfile {
   /** The professional account id webhooks carry in `entry.id`. */
   igUserId: string
+  /** App-scoped id (`id`), the one Meta's deauthorize/deletion callbacks carry. */
+  appUserId: string | null
   username: string | null
   name: string | null
   profilePictureUrl: string | null
@@ -184,12 +186,13 @@ export interface InstagramProfile {
 
 export async function fetchInstagramMe(accessToken: string): Promise<InstagramProfile> {
   const json = await graph('me', accessToken, {
-    query: { fields: 'user_id,username,name,profile_picture_url' },
+    query: { fields: 'id,user_id,username,name,profile_picture_url' },
   })
   const igUserId = (json.user_id as string | number | undefined) ?? (json.id as string | undefined)
   if (!igUserId) throw new InstagramApiError('Instagram profile: no user id', 500)
   return {
     igUserId: String(igUserId),
+    appUserId: json.id != null ? String(json.id) : null,
     username: (json.username as string) ?? null,
     name: (json.name as string) ?? null,
     profilePictureUrl: (json.profile_picture_url as string) ?? null,

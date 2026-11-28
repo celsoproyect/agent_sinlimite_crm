@@ -1,6 +1,6 @@
 # Contributing
 
-This is a private repository for Sin Limite IA, not an open template.
+This is a private repository for Agentes Sin Límite (Infra 360 TI SRL), not an open template.
 Changes land as regular branches + PRs against `main`.
 
 ## Workflow

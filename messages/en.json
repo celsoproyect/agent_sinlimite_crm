@@ -119,6 +119,13 @@
       }
     }
   },
+  "LegalFooter": {
+    "label": "Legal information",
+    "owner": "A product of {owner} · RNC {taxId}",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "dataDeletion": "Data deletion"
+  },
   "LoginPage": {
     "titleAccept": "Sign in to accept",
     "titleWelcome": "Welcome",
@@ -1276,7 +1283,7 @@
       "accountDesc": "Log in with the professional (business or creator) account you want to handle from here.",
       "connect": "Connect Instagram",
       "disconnect": "Disconnect",
-      "disconnectConfirm": "Disconnect Instagram? Conversations are kept, but new messages will stop arriving.",
+      "disconnectConfirm": "Disconnect Instagram? New messages stop arriving and the access is deleted now. For privacy, the conversations, comments and contacts that came from Instagram are deleted in 30 days, unless you connect the same account again before then.",
       "disconnected": "Instagram disconnected",
       "connectedHint": "Connected. Direct messages land in the inbox.",
       "migrationPending": "Migration 078 still has to be applied in Supabase.",
@@ -2445,7 +2452,7 @@
       "labelTooLong": "Label must be {max} characters or fewer",
       "copied": "Invite link copied",
       "clipboardBlocked": "Clipboard blocked — copy the link manually",
-      "whatsappMessage": "Join {accountName} on Sin Limite IA using this link (valid for {expiresInDays} days): {url}"
+      "whatsappMessage": "Join {accountName} using this link (valid for {expiresInDays} days): {url}"
     },
     "tagsAndFields": {
       "title": "Fields & tags",
@@ -2582,8 +2589,8 @@
       "saveResubmit": "Save & Resubmit",
       "submitApproval": "Submit for Approval",
       "deleteDialogTitle": "Delete template?",
-      "deleteMetaDesc": "\"{name}\" will be deleted from Meta and from Sin Limite IA. Active broadcasts using this template will start failing on their next send. This can't be undone.",
-      "deleteLocalDesc": "\"{name}\" will be deleted from Sin Limite IA. It was never submitted to Meta, so no remote cleanup is needed.",
+      "deleteMetaDesc": "\"{name}\" will be deleted from Meta and from this platform. Active broadcasts using this template will start failing on their next send. This can't be undone.",
+      "deleteLocalDesc": "\"{name}\" will be deleted from this platform. It was never submitted to Meta, so no remote cleanup is needed.",
       "deleting": "Deleting…",
       "delete": "Delete",
       "toastLoadFailed": "Failed to load templates",
@@ -2645,7 +2652,7 @@
       "notConnected": "Not Connected",
       "connectedDesc": "Your access token authenticates with Meta. See Registration status below for whether webhooks are actually wired.",
       "notConnectedDesc": "Configure your Meta API credentials below to connect your WhatsApp Business account.",
-      "registered": "Registered — Meta will deliver events to Sin Limite IA",
+      "registered": "Registered — Meta will deliver events to this platform",
       "notRegistered": "Not registered — Meta will not deliver events",
       "verifyWithMeta": "Verify with Meta",
       "subscribedSince": "Subscribed since {date}. Click Verify with Meta if events stop arriving.",
@@ -2669,7 +2676,7 @@
       "twoStepPin": "Two-step verification PIN",
       "optional": "(optional)",
       "pinPlaceholder": "6-digit PIN from Meta WhatsApp Manager",
-      "pinHint": "Needed only to wire inbound messages for a production number. Set it in Meta Business Manager → WhatsApp Accounts → Phone Numbers → Two-step verification, then paste it here so Sin Limite IA can subscribe the number — otherwise Meta routes inbound events to whichever app last claimed it (the symptom that hits second numbers under a shared WABA). Meta test numbers have no PIN and are pre-registered — leave this blank for them. Leaving it blank also keeps an existing registration untouched.",
+      "pinHint": "Needed only to wire inbound messages for a production number. Set it in Meta Business Manager → WhatsApp Accounts → Phone Numbers → Two-step verification, then paste it here so the platform can subscribe the number — otherwise Meta routes inbound events to whichever app last claimed it (the symptom that hits second numbers under a shared WABA). Meta test numbers have no PIN and are pre-registered — leave this blank for them. Leaving it blank also keeps an existing registration untouched.",
       "webhookTitle": "Webhook Configuration",
       "webhookDesc": "Use this URL as your webhook callback in the Meta App Dashboard.",
       "webhookUrl": "Webhook Callback URL",
@@ -3925,6 +3932,7 @@
     "confirmPassword": "Confirm password",
     "creating": "Creating account...",
     "createAccount": "Create account",
+    "acceptLegal": "By creating your account you accept the <terms>Terms of use</terms> and the <privacy>Privacy policy</privacy> of {owner}.",
     "haveAccount": "Already have an account?",
     "signIn": "Sign in"
   },

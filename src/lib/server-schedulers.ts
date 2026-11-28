@@ -6,6 +6,7 @@ import { checkPlanAlerts } from '@/lib/plans/alerts'
 import { reassignUnanswered } from '@/lib/assignment/server'
 import { refreshExpiringInstagramTokens } from '@/lib/instagram/connection'
 import { drainInstagramDmQueue } from '@/lib/instagram/comments'
+import { purgeDueInstagramDeletions } from '@/lib/instagram/data-deletion'
 
 type Timers = Record<string, ReturnType<typeof setInterval> | undefined>
 
@@ -72,6 +73,12 @@ export function startServerSchedulers(getAdmin: () => SupabaseClient) {
   every('instagram-tokens', 6 * 60 * 60, async () => {
     const refreshed = await refreshExpiringInstagramTokens(getAdmin())
     if (refreshed > 0) console.log('[instagram] refreshed tokens', refreshed)
+  })
+  // Instagram data of disconnected accounts, 30 days later (migration 084).
+  // Runs whatever the module switches say: it's a privacy promise.
+  every('instagram-data-deletions', 60 * 60, async () => {
+    const done = await purgeDueInstagramDeletions(getAdmin())
+    if (done > 0) console.log('[instagram] data deletions completed', done)
   })
   // Private replies that waited for the hourly DM limit (migration 082).
   every('instagram-dm-queue', 60, async () => {

@@ -1,17 +1,22 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { fileInstagramDeletion } from '@/lib/instagram/data-deletion'
 
-// Forget the Instagram connection. Conversations and contacts stay; new
-// DMs stop arriving until the account connects again.
+// Forget the Instagram connection: the token is deleted now and new DMs
+// stop arriving. What came from Instagram (conversations, comments,
+// posts, Instagram-only contacts) is purged in 30 days unless the same
+// Instagram account connects again first, as the privacy policy says
+// (migration 084).
 export async function DELETE() {
   try {
     const { accountId } = await requireRole('admin')
-    const { error } = await supabaseAdmin().from('instagram_connections').delete().eq('account_id', accountId)
-    if (error) {
-      console.error('[instagram] disconnect failed:', error)
-      return NextResponse.json({ error: 'No se pudo desconectar.' }, { status: 500 })
-    }
+    const db = supabaseAdmin()
+    const { data: conn } = await db.from('instagram_connections').select('ig_user_id').eq('account_id', accountId).maybeSingle()
+    if (!conn) return NextResponse.json({ ok: true })
+    await fileInstagramDeletion(db, { accountId, platformUserId: conn.ig_user_id as string, reason: 'disconnected' })
+    const { data: still } = await db.from('instagram_connections').select('account_id').eq('account_id', accountId).maybeSingle()
+    if (still) return NextResponse.json({ error: 'No se pudo desconectar.' }, { status: 500 })
     return NextResponse.json({ ok: true })
   } catch (err) {
     return toErrorResponse(err)
