@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Privacidad · Agentes Sin Límite</title>
+<link rel="alternate" hreflang="es" href="https://agentesinlimite.com/privacidad.html">
+<link rel="alternate" hreflang="en" href="https://agentesinlimite.com/en/privacy.html">
 <link rel="icon" type="image/png" href="mark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -47,6 +49,8 @@ main { padding-block: clamp(28px, 4vw + 12px, 40px) clamp(48px, 6vw + 24px, 72px
 .brand img { height: clamp(32px, 6vw + 10px, 36px); }
 footer { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
 footer a { display: inline-flex; align-items: center; min-height: 44px; }
+footer address { flex-basis: 100%; font-style: normal; line-height: 1.6; }
+footer address a { display: inline; min-height: 0; }
 img { max-width: 100%; height: auto; }
 .tbl { max-width: 100%; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 @media (max-width: 520px) { table { font-size: 14px; } th, td { padding: 9px 10px; } }
@@ -60,17 +64,25 @@ img { max-width: 100%; height: auto; }
 </header>
 <main>
   <h1>Política de privacidad</h1>
-  <p class="updated">Última actualización: 7 de octubre de 2026</p>
+  <p class="updated">Última actualización: 27 de noviembre de 2026 · <a href="en/privacy.html" hreflang="en" lang="en">English</a></p>
 
-  <p>Agentes Sin Límite es un producto de Sin Limite IA ("nosotros"). Esta política explica qué datos tratamos cuando un negocio ("el cliente") usa Agentes Sin Límite para atender a sus propios clientes por WhatsApp, por el chat de su página web y por otros canales, y cuando conecta servicios de terceros como Google Calendar.</p>
+  <p>Agentes Sin Límite es una marca y un producto de Infra 360 TI SRL (RNC 132956168) ("nosotros"). Esta política explica qué datos tratamos cuando un negocio ("el cliente") usa Agentes Sin Límite para atender a sus propios clientes por WhatsApp, por el chat de su página web, por Instagram, por Facebook Messenger y por otros canales, y cuando conecta servicios de terceros como Google Calendar.</p>
 
   <h2>1. Quién es responsable de los datos</h2>
-  <p>Cada negocio que usa Agentes Sin Límite es responsable de los datos de sus propios contactos (sus clientes y pacientes). Nosotros los tratamos por cuenta del negocio, solo para prestarle el servicio. Para los datos de la cuenta del negocio (nombre, correo de los usuarios, facturación) somos responsables nosotros.</p>
+  <p>El proveedor del servicio y responsable del tratamiento de los datos de las cuentas de negocio es:</p>
+  <ul>
+    <li><strong>Razón social:</strong> Infra 360 TI SRL</li>
+    <li><strong>RNC:</strong> 132956168</li>
+    <li><strong>Dirección:</strong> C/ 2da, piso 2, La Esperanza, Los Ríos, Santo Domingo, Distrito Nacional 10604, República Dominicana</li>
+    <li><strong>Teléfono:</strong> <a href="tel:+18495760044">+1 849 576 0044</a></li>
+    <li><strong>Correo:</strong> <a href="mailto:contacto@agentesinlimite.com">contacto@agentesinlimite.com</a></li>
+  </ul>
+  <p>Cada negocio que usa Agentes Sin Límite es responsable de los datos de sus propios contactos (sus clientes y pacientes). Infra 360 TI SRL los trata por cuenta del negocio, solo para prestarle el servicio. Para los datos de la cuenta del negocio (nombre, correo de los usuarios, facturación) el responsable es Infra 360 TI SRL.</p>
 
   <h2>2. Qué datos tratamos</h2>
   <ul>
     <li><strong>Datos de la cuenta:</strong> nombre del negocio, nombre y correo de los usuarios, configuración y datos de facturación.</li>
-    <li><strong>Conversaciones:</strong> mensajes, fotos, audios y documentos que los contactos envían por WhatsApp o por el chat web, y las respuestas del negocio y del agente de IA.</li>
+    <li><strong>Conversaciones:</strong> mensajes, fotos, audios y documentos que los contactos envían por WhatsApp, por el chat web, por Instagram o por Facebook Messenger, y las respuestas del negocio y del agente de IA. Los datos que recibimos de Instagram, Facebook y Messenger se detallan en la sección 5.</li>
     <li><strong>Datos de contacto:</strong> nombre, teléfono, notas, etiquetas, campos personalizados y datos de oportunidades de venta que el negocio o el agente registran.</li>
     <li><strong>Citas y reservas:</strong> fecha, hora, servicio, profesional, seguro médico (si el negocio lo pide) y nombre y teléfono del cliente.</li>
     <li><strong>Contenido del negocio:</strong> catálogo, precios y documentos que el negocio sube para entrenar a su agente.</li>
@@ -96,34 +108,76 @@ img { max-width: 100%; height: auto; }
   <p>No leemos el contenido de los demás eventos más allá de su horario de ocupado, no los compartimos con terceros y no los usamos para entrenar modelos de inteligencia artificial. El token de acceso se guarda cifrado. El negocio puede desconectar Google Calendar en cualquier momento desde Agenda → Google Calendar, o retirar el permiso desde <a href="https://myaccount.google.com/permissions">su cuenta de Google</a>.</p>
   <p class="note">El uso y la transferencia a cualquier otra aplicación de la información recibida de las APIs de Google por parte de Agentes Sin Límite se ajustan a la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de datos de usuario de los servicios de API de Google</a>, incluidos los requisitos de Uso Limitado.</p>
 
-  <h2>5. Con quién compartimos datos</h2>
+  <h2>5. Datos de Instagram, Facebook y Messenger (plataformas de Meta)</h2>
+  <p>Un negocio cliente puede conectar su cuenta profesional de Instagram y/o su Página de Facebook a Agentes Sin Límite con el inicio de sesión oficial de Meta. Al hacerlo, autoriza permisos específicos que Meta le muestra antes de conectar, y puede retirarlos cuando quiera.</p>
+  <p><strong>Datos que recibimos:</strong></p>
+  <ul>
+    <li>El ID y el nombre de la cuenta de Instagram o de la Página de Facebook conectada.</li>
+    <li>Los mensajes directos y los comentarios que esa cuenta o Página recibe y envía.</li>
+    <li>De las personas que escriben o comentan: su ID con alcance de página o de Instagram (un identificador que Meta asigna solo para esa cuenta o Página), su nombre de usuario y su foto de perfil.</li>
+    <li>Las marcas de tiempo de los mensajes y comentarios.</li>
+    <li>Los tokens de acceso que Meta emite para la conexión, que guardamos cifrados.</li>
+  </ul>
+  <p><strong>Para qué los usamos.</strong> Únicamente para:</p>
+  <ul>
+    <li>mostrar las conversaciones en la bandeja de entrada del negocio;</li>
+    <li>generar las respuestas del agente de IA en nombre del negocio;</li>
+    <li>pasar la conversación a una persona del equipo del negocio cuando hace falta, y</li>
+    <li>registrar contactos y oportunidades de venta en el CRM del negocio.</li>
+  </ul>
+  <p><strong>Lo que no hacemos.</strong> No vendemos estos datos, no los usamos para publicidad y no los compartimos con terceros, salvo con los subprocesadores necesarios para prestar el servicio que se indican abajo. Cumplimos las <a href="https://developers.facebook.com/terms/">Condiciones de la Plataforma de Meta</a> y las <a href="https://developers.facebook.com/devpolicy/">Políticas para desarrolladores</a>.</p>
+  <p><strong>Subprocesadores:</strong></p>
+  <ul>
+    <li>El proveedor de inteligencia artificial que elija el negocio (OpenAI o Anthropic), que recibe solo el texto necesario para generar cada respuesta.</li>
+    <li>Nuestros proveedores de alojamiento (hosting) y de base de datos (Supabase), donde funciona la aplicación y se guardan los datos.</li>
+  </ul>
+  <p>Infra 360 TI SRL no usa los datos de Instagram, Facebook ni Messenger para entrenar modelos de inteligencia artificial. Los proveedores de IA (OpenAI o Anthropic) procesan el texto a través de sus API empresariales, cuyas condiciones establecen que no usan esos datos para entrenar sus modelos.</p>
+  <p><strong>Cuánto tiempo los guardamos.</strong> Mientras la cuenta de Instagram o la Página de Facebook esté conectada y la cuenta del negocio esté activa. Cuando el negocio desconecta el canal o cierra su cuenta, eliminamos estos datos dentro de los 90 días siguientes, salvo lo que la ley nos obligue a conservar. El token de acceso se borra en el momento de desconectar.</p>
+  <p><strong>Cómo retirar el acceso:</strong></p>
+  <ul>
+    <li>Desde Agentes Sin Límite: en Canales, abre Instagram o Facebook Messenger y pulsa Desconectar.</li>
+    <li>Desde Facebook: Configuración y privacidad → Configuración → Integraciones comerciales → Agentes Sin Límite → Eliminar.</li>
+    <li>Desde Instagram: Configuración → Apps y sitios web → Agentes Sin Límite → Eliminar.</li>
+  </ul>
+  <p>Para pedir que eliminemos tus datos, sigue las instrucciones de la página <a href="eliminacion-datos.html">Eliminación de datos de usuario</a>.</p>
+
+  <h2>6. Con quién compartimos datos</h2>
   <p>Solo con los proveedores que necesitamos para prestar el servicio, bajo sus propios términos de protección de datos:</p>
   <ul>
-    <li><strong>Meta (WhatsApp Business Platform):</strong> para enviar y recibir los mensajes de WhatsApp.</li>
+    <li><strong>Meta (WhatsApp Business Platform, Instagram y Messenger):</strong> para enviar y recibir los mensajes de esos canales.</li>
     <li><strong>Proveedores de inteligencia artificial (OpenAI o Anthropic, según el que elija el negocio):</strong> reciben el texto necesario para generar cada respuesta. Usamos sus APIs comerciales, cuyos términos no permiten usar esos datos para entrenar sus modelos.</li>
     <li><strong>Supabase:</strong> base de datos y almacenamiento de archivos.</li>
+    <li><strong>Proveedor de alojamiento (hosting):</strong> los servidores donde funciona la aplicación.</li>
     <li><strong>Telegram:</strong> solo si el negocio activa las alertas o el asistente del dueño.</li>
     <li><strong>Google:</strong> solo si el negocio conecta Google Calendar, como se describe arriba.</li>
   </ul>
 
-  <h2>6. Cuánto tiempo los guardamos</h2>
-  <p>Mientras la cuenta del negocio esté activa. Si el negocio cancela, borramos sus datos dentro de los 90 días siguientes, salvo lo que la ley nos obligue a conservar.</p>
+  <h2>7. Cuánto tiempo los guardamos</h2>
+  <p>Mientras la cuenta del negocio esté activa. Si el negocio cancela, borramos sus datos dentro de los 90 días siguientes, salvo lo que la ley nos obligue a conservar. Los datos de Instagram, Facebook y Messenger siguen además las reglas de la sección 5.</p>
 
-  <h2>7. Seguridad</h2>
+  <h2>8. Seguridad</h2>
   <p>Usamos conexiones cifradas (HTTPS), control de acceso por cuenta y cifrado de las credenciales de terceros. Ningún sistema es perfecto, pero tomamos medidas razonables para proteger la información.</p>
 
-  <h2>8. Tus derechos</h2>
-  <p>Puedes pedir acceso, corrección o eliminación de tus datos. Si eres cliente de un negocio que usa Agentes Sin Límite, escribe primero a ese negocio: él decide sobre tus datos y nosotros lo ayudamos a cumplir tu solicitud. Esta política se rige por la Ley 172-13 de la República Dominicana sobre protección de datos personales.</p>
+  <h2>9. Tus derechos</h2>
+  <p>Puedes pedir acceso, corrección o eliminación de tus datos. Si eres cliente de un negocio que usa Agentes Sin Límite, escribe primero a ese negocio: él decide sobre tus datos y nosotros lo ayudamos a cumplir tu solicitud. También puedes escribirnos directamente siguiendo las instrucciones de <a href="eliminacion-datos.html">Eliminación de datos de usuario</a>. Esta política se rige por la Ley 172-13 de la República Dominicana sobre protección de datos personales.</p>
 
-  <h2>9. Cambios</h2>
+  <h2>10. Cambios</h2>
   <p>Si cambiamos esta política, publicaremos la nueva versión aquí con su fecha.</p>
 
-  <h2>10. Contacto</h2>
-  <p>Sin Limite IA · República Dominicana<br>Correo: contacto@agentesinlimite.com</p>
+  <h2>11. Contacto</h2>
+  <ul>
+    <li><strong>Razón social:</strong> Infra 360 TI SRL</li>
+    <li><strong>RNC:</strong> 132956168</li>
+    <li><strong>Dirección:</strong> C/ 2da, piso 2, La Esperanza, Los Ríos, Santo Domingo, Distrito Nacional 10604, República Dominicana</li>
+    <li><strong>Teléfono:</strong> <a href="tel:+18495760044">+1 849 576 0044</a></li>
+    <li><strong>Correo:</strong> <a href="mailto:contacto@agentesinlimite.com">contacto@agentesinlimite.com</a></li>
+  </ul>
+  <p>Agentes Sin Límite es una marca y un producto de Infra 360 TI SRL (RNC 132956168).</p>
 </main>
 <footer>
-  <span>© 2026 Agentes Sin Límite · Un producto de Sin Limite IA</span>
-  <span><a href="privacidad.html">Privacidad</a> · <a href="terminos.html">Términos</a> · <a href="cookies.html">Cookies</a> · <a href="aviso-legal.html">Aviso legal</a></span>
+  <span>© 2026 Infra 360 TI SRL. Agentes Sin Límite es una marca de Infra 360 TI SRL.</span>
+  <span><a href="privacidad.html">Privacidad</a> · <a href="terminos.html">Términos</a> · <a href="cookies.html">Cookies</a> · <a href="aviso-legal.html">Aviso legal</a> · <a href="eliminacion-datos.html">Eliminación de datos</a></span>
+  <address>Agentes Sin Límite es un producto de Infra 360 TI SRL · RNC 132956168<br>C/ 2da, piso 2, La Esperanza, Los Ríos, Santo Domingo, Distrito Nacional 10604, República Dominicana · Tel. <a href="tel:+18495760044">+1 849 576 0044</a> · <a href="mailto:contacto@agentesinlimite.com">contacto@agentesinlimite.com</a></address>
 </footer>
 </body>
 </html>

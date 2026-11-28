@@ -414,7 +414,7 @@ const fonts = index.match(/<link rel="preconnect"[\s\S]*?display=swap">/)[0]
 const up = (html) =>
   html
     .replace(/href="#([^"]*)"/g, 'href="../index.html#$1"')
-    .replace(/href="(privacidad|terminos|cookies|aviso-legal)\.html"/g, 'href="../$1.html"')
+    .replace(/href="(privacidad|terminos|cookies|aviso-legal|eliminacion-datos)\.html"/g, 'href="../$1.html"')
     .replace(/href="sectores\//g, 'href="')
     .replace(/src="logo\.png"/g, 'src="../logo.png"')
 const header = up(index.match(/<header class="nav">[\s\S]*?<\/header>/)[0])
