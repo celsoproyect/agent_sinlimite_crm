@@ -34,8 +34,10 @@ vi.mock('./send', async (orig) => ({
   instagramEngineSendChoices: vi.fn(async () => ({ whatsapp_message_id: 'm' })),
 }))
 const privateReply = vi.fn()
+const readable = vi.fn()
 vi.mock('./api', async (orig) => ({
   ...(await orig<typeof import('./api')>()),
+  instagramMediaReadable: (...a: unknown[]) => readable(...a),
   sendInstagramPrivateReply: (...a: unknown[]) => privateReply(...a),
   replyToInstagramComment: vi.fn(async () => 'public-1'),
   fetchInstagramMedia: vi.fn(async () => null),
@@ -43,7 +45,7 @@ vi.mock('./api', async (orig) => ({
 }))
 
 const { InstagramApiError } = await import('./api')
-const { processInstagramComments, deliverPendingRuleContent, drainInstagramDmQueue } = await import('./comments')
+const { processInstagramComments, deliverPendingRuleContent, drainInstagramDmQueue, pruneForeignInstagramPosts } = await import('./comments')
 const { parseInstagramComments } = await import('./webhook')
 
 const conn = {
@@ -210,5 +212,32 @@ describe('parseInstagramComments', () => {
     )
     expect(out.map((c) => c.commentId)).toEqual(['c1'])
     expect(out[0].createdAt).toBe(1764400000000)
+  })
+})
+
+describe('pruneForeignInstagramPosts (posts of an account connected before)', () => {
+  it('drops posts the connected account cannot read, with their comments; keeps the rest', async () => {
+    fake.tables.instagram_posts = [
+      { account_id: 'acc-A', media_id: 'now-1', channel: 'instagram' },
+      { account_id: 'acc-A', media_id: 'old-1', channel: 'instagram' },
+      { account_id: 'acc-A', media_id: 'unsure', channel: 'instagram' },
+      { account_id: 'acc-A', media_id: 'page_1', channel: 'facebook' },
+      { account_id: 'acc-B', media_id: 'old-1', channel: 'instagram' },
+    ]
+    fake.tables.instagram_comments.push(
+      { account_id: 'acc-A', comment_id: 'x1', media_id: 'old-1' },
+      { account_id: 'acc-A', comment_id: 'x2', media_id: 'now-1' },
+    )
+    readable.mockImplementation(async (_t: string, id: string) => (id === 'old-1' ? false : null))
+    expect(await pruneForeignInstagramPosts(fake.db, conn, new Set(['now-1']))).toEqual(['old-1'])
+    // Listed posts and Facebook rows are never re-checked.
+    expect(readable.mock.calls.map((c) => c[1])).toEqual(['old-1', 'unsure'])
+    expect(fake.tables.instagram_posts.map((p) => `${p.account_id}:${p.media_id}`)).toEqual([
+      'acc-A:now-1',
+      'acc-A:unsure',
+      'acc-A:page_1',
+      'acc-B:old-1',
+    ])
+    expect(fake.tables.instagram_comments.map((c) => c.comment_id)).toEqual(['x2'])
   })
 })

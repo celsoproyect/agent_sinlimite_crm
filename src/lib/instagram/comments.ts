@@ -8,6 +8,7 @@ import {
   fetchInstagramMedia,
   fetchInstagramUser,
   hideInstagramComment,
+  instagramMediaReadable,
   listInstagramMedia,
   replyToInstagramComment,
   sendInstagramPrivateReply,
@@ -94,13 +95,56 @@ function postRow(accountId: string, m: InstagramMedia, now: string) {
 /** Pulls the latest posts and reels into `instagram_posts`. Returns how many. */
 export async function syncInstagramPosts(db: SupabaseClient, conn: InstagramConnection): Promise<number> {
   const media = await listInstagramMedia(conn.accessToken)
-  if (media.length === 0) return 0
-  const now = new Date().toISOString()
-  const { error } = await db
-    .from('instagram_posts')
-    .upsert(media.map((m) => postRow(conn.accountId, m, now)), { onConflict: 'account_id,media_id' })
-  if (error) throw new Error(error.message)
+  if (media.length > 0) {
+    const now = new Date().toISOString()
+    const { error } = await db
+      .from('instagram_posts')
+      .upsert(media.map((m) => postRow(conn.accountId, m, now)), { onConflict: 'account_id,media_id' })
+    if (error) throw new Error(error.message)
+  }
+  await pruneForeignInstagramPosts(db, conn, new Set(media.map((m) => m.id)))
   return media.length
+}
+
+/** At most this many saved posts are re-checked with Meta per sync. */
+const PRUNE_CHECKS_PER_SYNC = 60
+
+/**
+ * Drops saved Instagram posts the connected account can't read: they belong
+ * to an account connected before (rows carry no IG id, and switches made
+ * before `purgeBeforeSwitchingAccount` left them behind) or were deleted on
+ * Instagram. Their comment log rows go with them. A post Meta doesn't
+ * clearly refuse (network, 5xx, rate limit) is kept. Facebook rows are
+ * never touched. Best-effort: a failure only logs.
+ */
+export async function pruneForeignInstagramPosts(
+  db: SupabaseClient,
+  conn: InstagramConnection,
+  listed: Set<string>,
+): Promise<string[]> {
+  try {
+    // `*` so it works before migration 086 adds `channel`.
+    const { data, error } = await db.from('instagram_posts').select('*').eq('account_id', conn.accountId)
+    if (error) throw error
+    const candidates = ((data ?? []) as Record<string, unknown>[])
+      .filter((p) => (p.channel ?? 'instagram') === 'instagram')
+      .map((p) => String(p.media_id))
+      .filter((id) => !listed.has(id))
+      .slice(0, PRUNE_CHECKS_PER_SYNC)
+    const foreign: string[] = []
+    for (const id of candidates) {
+      if ((await instagramMediaReadable(conn.accessToken, id)) === false) foreign.push(id)
+    }
+    if (foreign.length === 0) return []
+    const comments = await db.from('instagram_comments').delete().eq('account_id', conn.accountId).in('media_id', foreign)
+    if (comments.error && !isMissingTable(comments.error)) throw comments.error
+    const posts = await db.from('instagram_posts').delete().eq('account_id', conn.accountId).in('media_id', foreign)
+    if (posts.error) throw posts.error
+    return foreign
+  } catch (err) {
+    console.error('[instagram] pruning posts of other accounts failed:', safeErrorSummary(err))
+    return []
+  }
 }
 
 /** The post a comment is on, fetched and saved the first time it's seen. */

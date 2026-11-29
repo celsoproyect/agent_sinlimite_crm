@@ -51,7 +51,7 @@ vi.mock('./api', async (orig) => ({
 }))
 
 const { MessengerApiError, facebookPrivateReplyBody } = await import('./api')
-const { processFacebookComments, deliverPendingFacebookRuleContent, facebookPublicReply } = await import('./comments')
+const { processFacebookComments, deliverPendingFacebookRuleContent, facebookPublicReply, pruneOtherPagesPosts } = await import('./comments')
 const { parseFacebookComments } = await import('./webhook')
 const { deliverPendingRuleContent, processInstagramComments } = await import('@/lib/instagram/comments')
 
@@ -346,5 +346,26 @@ describe('facebookPublicReply', () => {
   it('uses the first name for {{username}}', () => {
     expect(facebookPublicReply(['Hola {{username}}'], 'María José Rodríguez', () => 0)).toBe('Hola María')
     expect(facebookPublicReply([], 'Ana', () => 0)).toBeNull()
+  })
+})
+
+describe('pruneOtherPagesPosts', () => {
+  it('drops the posts and comments of a Page that is no longer connected', async () => {
+    const db = createFakeDb({
+      instagram_posts: [
+        { account_id: 'acc-A', media_id: 'page-new_1', channel: 'facebook' },
+        { account_id: 'acc-A', media_id: 'page-old_1', channel: 'facebook' },
+        { account_id: 'acc-A', media_id: '1789', channel: 'instagram' },
+        { account_id: 'acc-B', media_id: 'page-old_2', channel: 'facebook' },
+      ],
+      instagram_comments: [
+        { account_id: 'acc-A', comment_id: 'c1', media_id: 'page-old_1', channel: 'facebook' },
+        { account_id: 'acc-A', comment_id: 'c2', media_id: 'page-new_1', channel: 'facebook' },
+      ],
+    })
+    const conn = { accountId: 'acc-A', pageId: 'page-new', accessToken: 't' } as Parameters<typeof pruneOtherPagesPosts>[1]
+    expect(await pruneOtherPagesPosts(db.db, conn)).toEqual(['page-old_1'])
+    expect(db.tables.instagram_posts.map((p) => p.media_id)).toEqual(['page-new_1', '1789', 'page-old_2'])
+    expect(db.tables.instagram_comments.map((c) => c.comment_id)).toEqual(['c2'])
   })
 })

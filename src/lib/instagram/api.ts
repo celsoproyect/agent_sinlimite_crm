@@ -381,6 +381,22 @@ export async function fetchInstagramMedia(accessToken: string, mediaId: string):
   }
 }
 
+/**
+ * Whether this token can read the post: true = yes, false = Meta says no
+ * (it belongs to another account or no longer exists), null = can't tell
+ * (network, 5xx, rate limit), so callers keep the post.
+ */
+export async function instagramMediaReadable(accessToken: string, mediaId: string): Promise<boolean | null> {
+  try {
+    await graph(mediaId, accessToken, { query: { fields: 'id' } })
+    return true
+  } catch (err) {
+    if (!(err instanceof InstagramApiError)) return null
+    const rateLimited = err.status === 429 || [4, 17, 32, 613].includes(err.code ?? -1)
+    return err.status >= 400 && err.status < 500 && !rateLimited ? false : null
+  }
+}
+
 /** A public reply under a comment. Returns the new comment's id. */
 export async function replyToInstagramComment(accessToken: string, commentId: string, message: string): Promise<string> {
   const json = await graph(`${commentId}/replies`, accessToken, { method: 'POST', query: { message } })

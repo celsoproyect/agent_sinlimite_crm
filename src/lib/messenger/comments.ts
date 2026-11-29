@@ -78,13 +78,55 @@ function postRow(accountId: string, p: FacebookPost, now: string) {
 /** Pulls the Page's latest posts into `instagram_posts` (channel 'facebook'). Returns how many. */
 export async function syncFacebookPosts(db: SupabaseClient, conn: MessengerConnection): Promise<number> {
   const posts = await listFacebookPagePosts(conn.pageId, conn.accessToken)
-  if (posts.length === 0) return 0
-  const now = new Date().toISOString()
-  const { error } = await db
-    .from('instagram_posts')
-    .upsert(posts.map((p) => postRow(conn.accountId, p, now)), { onConflict: 'account_id,media_id' })
-  if (error) throw new Error(error.message)
+  if (posts.length > 0) {
+    const now = new Date().toISOString()
+    const { error } = await db
+      .from('instagram_posts')
+      .upsert(posts.map((p) => postRow(conn.accountId, p, now)), { onConflict: 'account_id,media_id' })
+    if (error) throw new Error(error.message)
+  }
+  await pruneOtherPagesPosts(db, conn)
   return posts.length
+}
+
+/**
+ * Drops saved Facebook posts (and their comment log rows) of a Page that is
+ * no longer the connected one. A Page post id is `<page-id>_<post-id>`, so
+ * no Graph call is needed. Best-effort: a failure only logs.
+ */
+export async function pruneOtherPagesPosts(db: SupabaseClient, conn: MessengerConnection): Promise<string[]> {
+  try {
+    const { data, error } = await db
+      .from('instagram_posts')
+      .select('media_id')
+      .eq('account_id', conn.accountId)
+      .eq('channel', 'facebook')
+    if (error) {
+      if (isPendingMigration(error)) return []
+      throw error
+    }
+    const prefix = `${conn.pageId}_`
+    const foreign = ((data ?? []) as { media_id: string }[]).map((p) => p.media_id).filter((id) => !id.startsWith(prefix))
+    if (foreign.length === 0) return []
+    const comments = await db
+      .from('instagram_comments')
+      .delete()
+      .eq('account_id', conn.accountId)
+      .eq('channel', 'facebook')
+      .in('media_id', foreign)
+    if (comments.error) throw comments.error
+    const del = await db
+      .from('instagram_posts')
+      .delete()
+      .eq('account_id', conn.accountId)
+      .eq('channel', 'facebook')
+      .in('media_id', foreign)
+    if (del.error) throw del.error
+    return foreign
+  } catch (err) {
+    console.error('[messenger] pruning posts of other pages failed:', safeErrorSummary(err))
+    return []
+  }
 }
 
 async function ensureFacebookPost(db: SupabaseClient, conn: MessengerConnection, postId: string): Promise<PostRow | null> {
