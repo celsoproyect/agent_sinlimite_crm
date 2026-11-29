@@ -77,4 +77,4 @@ Conclusión: la migración del número propio a la app nueva **ya está hecha de
 2. El verify token del webhook es por fila; con Embedded Signup el webhook es uno solo de la app, así que hace falta un verify token de app (`META_WEBHOOK_VERIFY_TOKEN`, que Messenger ya usa).
 3. No hay Coexistence: los mensajes que el dueño escribe en la app WhatsApp Business no llegarían a la bandeja, y la IA podría contestar encima.
 4. No hay aviso del método de pago (obligatorio para Tech Providers: lo pone el cliente en WhatsApp Manager).
-5. La versión de Graph de WhatsApp está fija en v21.0.
+5. La versión de Graph de WhatsApp está fija en v21.0. (Corregido el 2026-11-29: ahora usa v27.0 vía `whatsappGraphVersion()`; `WHATSAPP_GRAPH_VERSION=v21.0` la revierte.)

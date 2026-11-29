@@ -19,7 +19,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { metaGraphVersion } from '@/lib/meta/graph'
+import { whatsappGraphVersion } from '@/lib/meta/graph'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { whatsappAppId, whatsappAppSecret } from '@/lib/whatsapp/app-config'
 import { str } from './embedded-signup-events'
@@ -27,7 +27,7 @@ import { str } from './embedded-signup-events'
 type Env = Record<string, string | undefined>
 
 export function graphBase(env: Env = process.env): string {
-  return `https://graph.facebook.com/${metaGraphVersion(env.META_GRAPH_VERSION)}`
+  return `https://graph.facebook.com/${whatsappGraphVersion(env)}`
 }
 
 /** What the browser needs to open Embedded Signup (no secret). */
@@ -43,7 +43,7 @@ export function embeddedSignupClientConfig(env: Env = process.env): {
     configured: !!(appId && configId && whatsappAppSecret(env)),
     appId,
     configId,
-    graphVersion: metaGraphVersion(env.META_GRAPH_VERSION),
+    graphVersion: whatsappGraphVersion(env),
   }
 }
 

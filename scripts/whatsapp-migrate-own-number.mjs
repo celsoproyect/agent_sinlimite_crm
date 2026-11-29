@@ -30,7 +30,7 @@
 // ============================================================
 
 const GRAPH_VERSION = (() => {
-  const raw = process.env.META_GRAPH_VERSION?.trim()
+  const raw = process.env.WHATSAPP_GRAPH_VERSION?.trim() || process.env.META_GRAPH_VERSION?.trim()
   const m = raw ? /^v?(\d{1,3})(?:\.(\d{1,2}))?$/.exec(raw) : null
   return m ? `v${m[1]}.${m[2] ?? '0'}` : 'v27.0'
 })()

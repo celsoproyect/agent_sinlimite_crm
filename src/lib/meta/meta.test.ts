@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_META_GRAPH_VERSION, metaGraphVersion } from './graph'
+import { DEFAULT_META_GRAPH_VERSION, metaGraphVersion, whatsappGraphVersion } from './graph'
 import { HUMAN_AGENT_WINDOW_MS, STANDARD_WINDOW_MS, humanReplyFields, messagingWindow } from './window'
 import { safeErrorSummary } from './log'
 
@@ -16,6 +16,17 @@ describe('metaGraphVersion', () => {
   it('ignores garbage instead of building a broken URL', () => {
     expect(metaGraphVersion('latest')).toBe(DEFAULT_META_GRAPH_VERSION)
     expect(metaGraphVersion('v28.0/../me')).toBe(DEFAULT_META_GRAPH_VERSION)
+  })
+})
+
+describe('whatsappGraphVersion', () => {
+  it('follows META_GRAPH_VERSION and defaults to v27.0', () => {
+    expect(whatsappGraphVersion({})).toBe('v27.0')
+    expect(whatsappGraphVersion({ META_GRAPH_VERSION: 'v28.0' })).toBe('v28.0')
+  })
+  it('WHATSAPP_GRAPH_VERSION overrides it (rollback to v21.0)', () => {
+    expect(whatsappGraphVersion({ META_GRAPH_VERSION: 'v27.0', WHATSAPP_GRAPH_VERSION: 'v21.0' })).toBe('v21.0')
+    expect(whatsappGraphVersion({ META_GRAPH_VERSION: 'v27.0', WHATSAPP_GRAPH_VERSION: ' ' })).toBe('v27.0')
   })
 })
 

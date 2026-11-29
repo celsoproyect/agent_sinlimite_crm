@@ -9,7 +9,9 @@
  * instead of a runtime rejection from Meta.
  */
 
-const META_API_VERSION = 'v21.0'
+import { whatsappGraphVersion } from '@/lib/meta/graph'
+
+const META_API_VERSION = whatsappGraphVersion()
 const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}`
 
 export interface MetaSendResult {
