@@ -105,11 +105,38 @@ The AI agent, flows and automations never use the tag: they only reply within 24
 
 ---
 
+## WhatsApp Business Platform (Cloud API + Embedded Signup)
+
+Agentes Sin Límite is a WhatsApp **Tech Provider**: each business connects its own WhatsApp Business account from **Channels → WhatsApp → Connect WhatsApp**, which opens Meta's Embedded Signup. Businesses pay Meta directly for their conversations; the CRM reminds them to add a payment method.
+
+### whatsapp_business_management — videos WA-1, WA-2
+
+**How we use it.** When a business finishes Embedded Signup, our server exchanges the returned code for a business integration token (server to server; the token is stored encrypted and never reaches the browser). With it we:
+
+- read the WhatsApp Business account's phone numbers (`GET /{waba-id}/phone_numbers`) to show the connected number;
+- subscribe our app to that account (`POST /{waba-id}/subscribed_apps`), so its messages reach the business's inbox;
+- create, list and check the status of the business's message templates (Templates in the CRM), and receive `message_template_status_update` and `account_update` webhooks.
+
+**Why it is necessary.** Without it a business would have to create a system user, copy ids and paste a token by hand. Embedded Signup with this permission lets a non-technical owner connect in a few clicks, and templates are the only way to message a customer outside the 24-hour window (appointment reminders, follow-ups).
+
+### whatsapp_business_messaging — videos WA-1, WA-2
+
+**How we use it.**
+
+- **Registering a new number** (`POST /{phone-number-id}/register` with the PIN the business chose). A number that stays on the WhatsApp Business app (Coexistence) is never registered.
+- **Receiving and sending messages.** Customer messages arrive by webhook in the shared inbox. The business's AI agent answers within the customer service window, and the team answers from the inbox. Read receipts and the typing indicator are sent when an agent opens a chat.
+- **Coexistence.** For a number onboarded from the WhatsApp Business app, we request the one-time contacts and history sync (`POST /{phone-number-id}/smb_app_data`). We then receive `smb_message_echoes`, `smb_app_state_sync` and `history`. Replies the owner types on the phone appear in the inbox, and the AI stops answering that conversation, so it never talks over a person. Up to 180 days of history are imported as text only, without triggering the AI or automations, and only when the business chose to share it.
+
+**Why it is necessary.** It is the core of the product: small businesses answer their customers on WhatsApp, and the CRM lets their AI agent and their team do it from one inbox, while the owner can keep using the WhatsApp Business app on the phone.
+
+---
+
 ## Data handling (applies to every permission)
 
 - Tokens are encrypted at rest (AES-256-GCM) and only readable by the server (Supabase service role, RLS on with no policies).
 - Every webhook is verified with `X-Hub-Signature-256`, and OAuth uses a signed `state` bound to the account and user that started it.
 - Error logs never contain message text: only Meta's status, code, subcode and `fbtrace_id`.
 - Disconnecting deletes the token at once, unsubscribes the webhooks, and deletes the conversations, messages, files and contacts received from Instagram/Messenger within 30 days, unless the same account or Page is reconnected first.
+- WhatsApp: one WhatsApp number per CRM account and one CRM account per number. Webhooks are routed by `phone_number_id`, so a business only ever sees its own conversations. Disconnecting WhatsApp deletes the stored token at once.
 - Deauthorize and data-deletion callbacks (`signed_request`) purge the data and return a status URL with a confirmation code: `/data-deletion?code=…`.
 - Privacy policy: `https://agentesinlimite.com/privacidad.html` · Data deletion: `https://agentesinlimite.com/eliminacion-datos.html`.

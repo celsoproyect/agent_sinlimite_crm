@@ -44,6 +44,7 @@ const MODULES = {
   instagram_links: true,
   messenger: true,
   facebook_comments: true,
+  whatsapp_embedded_signup: true,
 }
 
 // Clearly fake, marked is_sample so "Quitar ejemplos" removes them.

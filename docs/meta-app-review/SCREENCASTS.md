@@ -12,7 +12,7 @@ Un video por permiso o grupo de permisos (los ids coinciden con `PERMISOS.md` y 
 Antes de grabar:
 
 - las migraciones 085 y 086 aplicadas y las variables en Dokploy;
-- en la cuenta demo, los módulos `instagram`, `instagram_comments`, `messenger` y `facebook_comments` encendidos;
+- en la cuenta demo, los módulos `instagram`, `instagram_comments`, `messenger`, `facebook_comments` y `whatsapp_embedded_signup` encendidos;
 - un prompt del agente de IA guardado (Settings → AI agent);
 - para IG-3 y FB-3, un PDF pequeño a mano (por ejemplo `price-list.pdf`) y una publicación de prueba en cada cuenta, con un texto como *"New haircut prices – comment PRICE"*. La regla se crea dentro del video;
 - para FB-3, la página conectada **después** de este cambio (si se conectó antes, desconéctala y vuelve a conectarla para que se suscriba a `feed`).
@@ -105,6 +105,32 @@ Meta pide ver una respuesta **de una persona** pasadas 24 horas. Para grabar:
 3. En el CRM abre esa conversación y escribe la respuesta a mano: *"Sorry for the delay, here's your quote…"*. Se envía.
 4. En el teléfono del cliente llega la respuesta.
 5. Explica en pantalla: la IA no respondió después de 24 horas; solo una persona puede hacerlo, con la etiqueta `HUMAN_AGENT`, hasta 7 días.
+
+## WA-1 · `whatsapp_business_management`, `whatsapp_business_messaging` (Embedded Signup)
+
+Antes de grabar: la migración 087, `META_WA_ES_CONFIG_ID` en Dokploy, el módulo `whatsapp_embedded_signup` encendido en la cuenta demo, y un número de prueba que no esté en ninguna app de WhatsApp (o, para la variante Coexistence, un teléfono con la app WhatsApp Business 2.24.17 o más reciente).
+
+1. Login en el CRM con la cuenta demo, interfaz en inglés.
+2. **Channels → WhatsApp**. Muestra la tarjeta **Connect WhatsApp** y el aviso **Add a payment method in Meta**.
+3. Elige **New number**, escribe un PIN de 6 dígitos y pulsa **Connect WhatsApp**.
+4. En la ventana de Meta, sin cortes:
+   - inicia sesión con la cuenta de Facebook de prueba;
+   - elige o crea el portafolio y la cuenta de WhatsApp Business;
+   - agrega el número, verifica el código por SMS;
+   - acepta los permisos `whatsapp_business_management` y `whatsapp_business_messaging`.
+5. La ventana se cierra y el CRM muestra **WhatsApp connected**, el número y "automatic connection".
+6. Texto en pantalla: *"The code is exchanged on our server; the token is stored encrypted and never reaches the browser. Our app is subscribed to the business's WhatsApp account and the number is registered with the PIN."*
+7. Variante Coexistence (opcional, segundo video o segunda parte): elige **My WhatsApp Business app**, escanea el QR desde la app del teléfono y acepta compartir el historial. Muestra en **Inbox** los chats importados y, desde el teléfono, responde a un cliente: la respuesta aparece en la bandeja y el banner dice que la IA está en pausa en ese chat.
+
+## WA-2 · `whatsapp_business_management` (plantillas) + `whatsapp_business_messaging` (mensajes)
+
+1. Con el número conectado en WA-1, abre **Templates → New template**.
+2. Crea una plantilla de utilidad, por ejemplo `appointment_reminder`: *"Hi {{1}}, this is a reminder of your appointment on {{2}}."* Envíala a revisión.
+3. Muestra el estado **Pending** y, cuando llegue el webhook `message_template_status_update`, **Approved** (si tarda, corta y retoma en el mismo plano; di en pantalla que se esperó la aprobación de Meta).
+4. Envía la plantilla a un contacto de prueba desde su conversación (fuera de la ventana de 24 h). Muestra el mensaje en el teléfono del cliente.
+5. Desde el teléfono del cliente, responde *"Can I move it to Friday at 10?"*. El mensaje entra en la bandeja y el agente de IA responde dentro de la ventana de 24 h. Muestra la respuesta en el teléfono.
+6. Responde a mano desde la bandeja y muestra que llega.
+7. Texto en pantalla: *"Templates are only used to reach a customer outside the 24-hour window. Inside it, the AI agent and the team reply normally."*
 
 ## Datos y desconexión (opcional, refuerza todos los permisos)
 

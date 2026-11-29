@@ -4,7 +4,7 @@ Paste this into App Review → "Instructions for reviewers". Replace `<PASSWORD>
 
 ---
 
-**Agentes Sin Límite** is a CRM for small businesses, owned by Infra 360 TI SRL. Each business connects its own Instagram professional account and Facebook Page. Customer messages and comments arrive in a shared inbox, where the business's AI agent and its human team answer them.
+**Agentes Sin Límite** is a CRM for small businesses, owned by Infra 360 TI SRL. Each business connects its own WhatsApp Business account, Instagram professional account and Facebook Page. Customer messages and comments arrive in a shared inbox, where the business's AI agent and its human team answer them.
 
 ### 1. Sign in
 
@@ -12,7 +12,7 @@ Paste this into App Review → "Instructions for reviewers". Replace `<PASSWORD>
 - Email: `reviewer@agentesinlimite.com`
 - Password: `<PASSWORD>`
 
-The account "Demo Reviewer – Agentes Sin Límite" has the Instagram and Messenger channels and the comment automation for both enabled, and **no Meta account connected**. Please connect your own test accounts as described below. To switch the interface to English, use the language selector in the top bar.
+The account "Demo Reviewer – Agentes Sin Límite" has the WhatsApp, Instagram and Messenger channels and the comment automation for Instagram and Facebook enabled, and **no Meta account connected**. Please connect your own test accounts as described below. To switch the interface to English, use the language selector in the top bar.
 
 ### 2. Instagram (instagram_business_basic, instagram_business_manage_messages, instagram_business_manage_comments)
 
@@ -50,11 +50,22 @@ The account "Demo Reviewer – Agentes Sin Límite" has the Instagram and Messen
 
    Only new comments trigger a rule. Edits, deletions, reactions and the Page's own comments are ignored.
 
-### 4. Human Agent
+### 4. WhatsApp (whatsapp_business_management, whatsapp_business_messaging)
+
+1. Go to **Channels → WhatsApp** (first tab). The **Connect WhatsApp** card opens Meta's Embedded Signup.
+2. Choose **New number**, type any 6-digit PIN (it becomes the number's two-step verification PIN) and press **Connect WhatsApp**. In Meta's window, sign in with your test Facebook account, pick or create a WhatsApp Business account and add a test number. If you prefer to keep a number on the WhatsApp Business app, choose **My WhatsApp Business app** instead and scan the QR code from the app (Coexistence; the number is not re-registered).
+3. When the window closes, the card shows **WhatsApp connected** and the number. Our server exchanged the code for a token (stored encrypted), subscribed our app to your WhatsApp Business account and registered the number.
+4. Write to that number from another phone. The message appears in **Inbox**, and the AI agent answers. Reply by hand from the inbox and check that it arrives.
+5. **Templates → New template** creates a message template, which shows as approved or rejected when Meta reviews it. Approved templates can be sent from a conversation outside the 24-hour window.
+6. With Coexistence, a reply you type in the WhatsApp Business app also appears in the inbox, and the AI stops answering that chat.
+
+Each business pays Meta directly for its WhatsApp conversations; the card links to the help article on adding a payment method.
+
+### 5. Human Agent
 
 The AI agent and automations only reply within 24 hours of the customer's last message. After that, only a person on the business's team can reply from the inbox, for up to 7 days, and those messages are sent with the `HUMAN_AGENT` tag. To test it, wait more than 24 hours after the customer's last message (or use the conversation shown in our video), then reply from the inbox. Beyond 7 days the CRM refuses the send and explains that the customer has to write first.
 
-### 5. Disconnecting and data deletion
+### 6. Disconnecting and data deletion
 
 **Disconnect** on either card deletes the access token immediately, unsubscribes the webhooks and deletes the data received from that channel within 30 days. Deauthorize and data-deletion callbacks are implemented for both products, with a status page at `https://app.crm.agentesinlimite.com/data-deletion?code=…`.
 

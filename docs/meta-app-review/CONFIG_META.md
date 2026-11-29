@@ -27,6 +27,7 @@ Las secciones siguen el orden en que se configura. Los nombres de los menús son
 3. **Despliega** la rama cuando la apruebes (este trabajo no hizo deploy ni merge).
 4. **Módulos**: en Super admin → Módulos, enciende `Instagram`, `Comentarios de Instagram`, `Facebook Messenger` y **`Comentarios de Facebook`** (`facebook_comments`, nuevo, apagado por defecto) en la cuenta demo del revisor. El script `scripts/seed-meta-reviewer.mjs` ya los enciende todos (si lo ejecutaste antes de este cambio, ejecútalo de nuevo o enciende `facebook_comments` a mano).
 5. No hay variables de entorno nuevas para los comentarios de Facebook: usan las mismas de Messenger.
+6. **WhatsApp**: la migración 087, `META_WA_ES_CONFIG_ID`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN` y el módulo `whatsapp_embedded_signup` se explican en la sección 7.
 
 ## 1. Configuración de la app → Básica
 
@@ -117,9 +118,109 @@ Panel → Revisión de la app → Permisos y funciones. Solicita **acceso avanza
 | `pages_read_engagement` | Leer las publicaciones y los comentarios nuevos de la página para aplicar las reglas | FB-3 |
 | `pages_manage_engagement` | Respuesta pública opcional debajo del comentario | FB-3 |
 | **Human Agent** (función) | Respuesta de una persona entre 24 h y 7 días | HA-1 |
+| `whatsapp_business_management` | Conectar la WABA del cliente con Embedded Signup, leer sus números, suscribir la app, crear y consultar plantillas | WA-1, WA-2 |
+| `whatsapp_business_messaging` | Registrar el número, recibir y enviar mensajes (IA y equipo), sincronizar Coexistence | WA-1, WA-2 |
 
 Opcional: **Business Asset User Profile Access** (nombre y foto del cliente de Messenger). Sin ese acceso el contacto queda como "Cliente de Messenger" hasta que el agente pregunte el nombre. No se pidió en esta entrega.
 
 En "Instrucciones para el revisor" pega el contenido de `INSTRUCCIONES_REVISOR.md` con el correo y la contraseña reales de la cuenta demo. La contraseña solo va en el formulario de Meta, nunca en el repositorio.
 
 Cuando lo aprueben: cambia la app a **modo en vivo** y, desde Super admin → Módulos, enciende Messenger, Instagram y, si lo contratan, Comentarios de Facebook en las cuentas de los clientes.
+
+---
+
+## 7. WhatsApp (Tech Provider: número propio + clientes con Embedded Signup v4)
+
+Documentación usada (consultada el 2026-11-29): developers.facebook.com → WhatsApp → Embedded Signup (v4), Cloud API, y "Onboard WhatsApp Business app users" (Coexistence).
+
+### 7.1 Antes de empezar
+
+1. **Migración 087**: pega `supabase/migrations/087_whatsapp_embedded_signup.sql` en el SQL Editor. Sin ella la conexión funciona, pero no se guardan el modo (`embedded`), Coexistence, el estado del historial ni el registro de sesiones.
+2. **Variables en Dokploy** (todas ya están en `.env.example` y en `docker-compose.yml`):
+
+   | Variable | Valor |
+   |---|---|
+   | `META_APP_ID` | `611267878454401` (ya está) |
+   | `META_APP_SECRET` | La clave secreta de esa app (ya está). Canjea el código de Embedded Signup y verifica la firma de los webhooks |
+   | `META_WA_ES_CONFIG_ID` | El ID de la configuración del paso 7.2. Vacía = el botón "Conectar WhatsApp" avisa que no está configurado |
+   | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | Una cadena al azar, la misma del paso 7.3 (si está vacía se usa `META_WEBHOOK_VERIFY_TOKEN`) |
+   | `WHATSAPP_USE_LEGACY_APP` | `false`: el número propio ya corre en la app 611 (auditoría del 2026-11-29) |
+   | `WHATSAPP_DIRECT_SYSTEM_TOKEN` / `WHATSAPP_DIRECT_PHONE_NUMBER_ID` / `WHATSAPP_DIRECT_WABA_ID` | Solo para el número propio, ver `WHATSAPP_MIGRACION.md` |
+
+3. **Módulo**: Super admin → Módulos → **"WhatsApp: conexión de clientes (Embedded Signup)"** (`whatsapp_embedded_signup`, apagado por defecto). Enciéndelo solo en las cuentas que vayan a conectarse solas. Con el módulo apagado, Canales → WhatsApp muestra la conexión manual de siempre.
+
+### 7.2 La configuración de Embedded Signup (`META_WA_ES_CONFIG_ID`)
+
+App 611 → **Inicio de sesión con Facebook para empresas → Configuraciones → Crear configuración**:
+
+| Campo | Valor |
+|---|---|
+| Nombre | `WhatsApp Embedded Signup – Agentes Sin Límite` |
+| Variación de inicio de sesión | **WhatsApp Embedded Signup** |
+| Tipo de token | **Token de acceso del usuario del sistema** (token de integración del negocio) |
+| Caducidad del token | **Nunca** |
+| Activos | Cuentas de WhatsApp |
+| Permisos | `whatsapp_business_management`, `whatsapp_business_messaging` |
+
+Copia el **ID de configuración** a `META_WA_ES_CONFIG_ID`.
+
+En **Inicio de sesión con Facebook para empresas → Configuración**:
+
+- "Inicio de sesión con el SDK de JavaScript": **Sí**.
+- "Dominios permitidos para el SDK de JavaScript": `https://app.crm.agentesinlimite.com`.
+- "URI de redireccionamiento de OAuth válidos": `https://app.crm.agentesinlimite.com/` (el SDK abre una ventana emergente; no hay callback de servidor).
+
+El CRM llama a `FB.login` con `config_id`, `response_type: 'code'`, `override_default_response_type: true` y `extras.sessionInfoVersion: '3'`. Para Coexistence agrega `extras.featureType: 'whatsapp_business_app_onboarding'`. El código dura 5 minutos y se canjea en el servidor (`GET /oauth/access_token` con el app secret). El token nunca llega al navegador.
+
+### 7.3 Webhook de WhatsApp (app 611 → WhatsApp → Configuración)
+
+| Campo | Valor |
+|---|---|
+| URL de devolución de llamada | `https://app.crm.agentesinlimite.com/api/whatsapp/webhook` |
+| Token de verificación | El valor de `WHATSAPP_WEBHOOK_VERIFY_TOKEN` |
+
+Campos a suscribir:
+
+| Campo | Para qué |
+|---|---|
+| `messages` | Mensajes entrantes y estados de entrega |
+| `message_template_status_update` | Plantillas aprobadas o rechazadas |
+| `message_template_quality_update`, `template_category_update` | Calidad y categoría de las plantillas (ya existían) |
+| `account_update` | Eventos de la WABA (`PARTNER_REMOVED`, `ACCOUNT_OFFBOARDED`…). El CRM guarda el último y desconecta solo las conexiones hechas por Embedded Signup |
+| `smb_message_echoes` | Coexistence: lo que el dueño responde desde la app WhatsApp Business. Entra en la bandeja como mensaje del agente y la IA deja de responder ese chat |
+| `smb_app_state_sync` | Coexistence: los contactos de la app (se agregan; nunca se borra un contacto del CRM) |
+| `history` | Coexistence: hasta 180 días de chats, por partes. Solo texto, sin IA ni automatizaciones |
+
+Cada cliente que se conecta suscribe la app 611 a **su** WABA (`POST /{waba-id}/subscribed_apps`), así que sus webhooks llegan a esta misma URL. El CRM separa a cada cliente por el `phone_number_id` del webhook.
+
+### 7.4 Ser Tech Provider
+
+1. La app debe estar en el portafolio verificado de Infra 360 TI SRL (ya lo está).
+2. App Review: acceso avanzado a `whatsapp_business_management` y `whatsapp_business_messaging` (textos en `PERMISOS.md`, videos WA-1 y WA-2 en `SCREENCASTS.md`).
+3. Panel de la app → WhatsApp → **"Conviértete en Tech Provider"**: completa los pasos que falten (verificación del negocio, revisión de la app, acceso avanzado).
+4. Hasta que la verificación del negocio esté completa, Meta limita a 10 clientes nuevos cada 7 días.
+5. **Pago**: cada cliente paga sus conversaciones directamente a Meta. Debe agregar un método de pago en su WhatsApp Manager (el CRM se lo recuerda en Canales → WhatsApp, con el enlace a https://www.facebook.com/business/help/488291839463771). Sin él no puede enviar plantillas.
+
+### 7.5 Qué pasa al conectar un cliente
+
+1. El cliente abre Canales → WhatsApp y elige **"Número nuevo"** (escribe un PIN de 6 dígitos) o **"Mi app WhatsApp Business"** (Coexistence).
+2. Cada evento de la ventana de Meta (`FINISH`, `FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING`, `CANCEL`, `ERROR`) se guarda en `whatsapp_signup_sessions`.
+3. El servidor canjea el código y lee los números de la WABA. Si el número ya está en otra cuenta del CRM responde 409, y también si la cuenta ya tiene otro número conectado.
+4. Suscribe la app a la WABA. Registra el número con el PIN **solo si es nuevo**: un número de Coexistence nunca se registra, porque eso lo sacaría de la app.
+5. Guarda el token cifrado con `connection_mode = 'embedded'`.
+6. En Coexistence pide una sola vez la sincronización de contactos y luego la del historial (`POST /{phone-id}/smb_app_data`). El cliente debe aceptar compartir el historial en su app; si lo rechaza, el CRM lo muestra (código 2593109).
+
+Desconectar (botón "Desconectar WhatsApp") borra la fila de la cuenta como la desconexión manual de siempre. No quita la suscripción de la WABA: el cliente puede quitarla desde su Business Manager, y entonces llega `PARTNER_REMOVED`.
+
+### 7.6 Número propio de la plataforma
+
+Ya corre en la app 611 con un token de usuario del sistema. Para formalizar el modo directo, sigue `WHATSAPP_MIGRACION.md` en este orden:
+
+1. Comprueba el token del sistema con el script, sin `--confirm`.
+2. Si hace falta, suscribe la WABA con `--confirm`.
+3. Configura el webhook del paso 7.3.
+4. Pon las variables `WHATSAPP_DIRECT_*` y `WHATSAPP_USE_LEGACY_APP=false` en Dokploy y haz el deploy.
+5. Prueba que un mensaje entra y otro sale.
+6. Retira la app vieja.
+
+El número propio no usa Embedded Signup y nunca se vuelve a registrar.
