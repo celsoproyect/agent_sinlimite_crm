@@ -57,6 +57,10 @@
 // `messenger` (migration 085, off by default): a Facebook Page's Messenger
 //   chats in the inbox (Facebook Login for Business, Canales → Facebook
 //   Messenger), answered by the AI agent, flows, automations and the team.
+// `facebook_comments` (migration 086, off by default, needs `messenger`):
+//   the /instagram keyword rules also answer comments on the Page's posts
+//   with one Messenger private reply (button → content after the tap) and
+//   an optional public reply per rule.
 // ============================================================
 
 export const MODULE_KEYS = [
@@ -80,6 +84,7 @@ export const MODULE_KEYS = [
   "instagram_reports",
   "instagram_links",
   "messenger",
+  "facebook_comments",
   "widget_booking",
   "google_calendar",
   "web_push",
@@ -113,6 +118,7 @@ export const DEFAULT_OFF_MODULES: ReadonlySet<ModuleKey> = new Set<ModuleKey>([
   "properties",
   "instagram",
   "messenger",
+  "facebook_comments",
 ]);
 
 /** Missing key = enabled, except for DEFAULT_OFF_MODULES, which need an
@@ -123,4 +129,18 @@ export function isModuleEnabled(
 ): boolean {
   if (DEFAULT_OFF_MODULES.has(key)) return enabledModules?.[key] === true;
   return enabledModules?.[key] !== false;
+}
+
+/** Facebook Page comment rules: `facebook_comments` on top of `messenger` (086). */
+export function facebookCommentsOn(enabledModules: EnabledModules | null | undefined): boolean {
+  return isModuleEnabled(enabledModules, "messenger") && isModuleEnabled(enabledModules, "facebook_comments");
+}
+
+/**
+ * Whether the /instagram page (posts, keyword rules, comments log) opens:
+ * with Instagram, or with Facebook Page comments only (then it shows the
+ * Facebook posts and rules, without the Instagram-only tabs).
+ */
+export function commentRulesPageOn(enabledModules: EnabledModules | null | undefined): boolean {
+  return isModuleEnabled(enabledModules, "instagram") || facebookCommentsOn(enabledModules);
 }

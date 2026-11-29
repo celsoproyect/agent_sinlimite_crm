@@ -247,6 +247,26 @@ function ignoreMissing(label: string, error: { code?: string; message?: string }
   if (error && !isMissingSchema(error)) throw new Error(`${label}: ${error.message ?? error.code}`)
 }
 
+/**
+ * Deletes one network's rows of the shared comment/post tables. Before
+ * migration 086 there is no `channel` column and every row is Instagram's,
+ * so 'instagram' deletes them all and 'facebook' has nothing to delete.
+ */
+export async function deleteChannelRows(
+  db: SupabaseClient,
+  table: 'instagram_comments' | 'instagram_posts',
+  accountId: string,
+  channel: 'instagram' | 'facebook',
+): Promise<number> {
+  const scoped = await db.from(table).delete({ count: 'exact' }).eq('account_id', accountId).eq('channel', channel)
+  if (!scoped.error) return scoped.count ?? 0
+  if (!isMissingSchema(scoped.error)) throw new Error(`${table}: ${scoped.error.message ?? scoped.error.code}`)
+  if (channel === 'facebook') return 0
+  const all = await db.from(table).delete({ count: 'exact' }).eq('account_id', accountId)
+  ignoreMissing(table, all.error)
+  return all.count ?? 0
+}
+
 export interface PurgeCounts {
   conversations: number
   files: number
@@ -294,12 +314,10 @@ export async function purgeInstagramData(db: SupabaseClient, accountId: string):
     counts.conversations += ids.length
   }
 
-  const comments = await db.from('instagram_comments').delete({ count: 'exact' }).eq('account_id', accountId)
-  ignoreMissing('instagram_comments', comments.error)
-  counts.comments = comments.count ?? 0
-  const posts = await db.from('instagram_posts').delete({ count: 'exact' }).eq('account_id', accountId)
-  ignoreMissing('instagram_posts', posts.error)
-  counts.posts = posts.count ?? 0
+  // Only Instagram's rows: the same tables hold Facebook Page comments and
+  // posts since migration 086 (purged with Messenger's data instead).
+  counts.comments = await deleteChannelRows(db, 'instagram_comments', accountId, 'instagram')
+  counts.posts = await deleteChannelRows(db, 'instagram_posts', accountId, 'instagram')
   const events = await db.from('instagram_link_events').delete({ count: 'exact' }).eq('account_id', accountId)
   ignoreMissing('instagram_link_events', events.error)
   counts.linkEvents = events.count ?? 0

@@ -7,7 +7,7 @@ import type { KeywordRule } from "@/lib/instagram/keywords";
 import { Button } from "@/components/ui/button";
 import { RulesList } from "./rules-list";
 import { PostOfferDialog } from "./post-offer-dialog";
-import { postImage, postLabel, type InstagramPageData, type InstagramPost } from "./instagram-utils";
+import { postChannel, postImage, postLabel, type InstagramPageData, type InstagramPost } from "./instagram-utils";
 
 interface PostsPanelProps {
   data: InstagramPageData;
@@ -50,7 +50,7 @@ export function PostsPanel({ data, canManage, offersOn, onNewRule, onEdit, onDup
           onEdit={onEdit}
           onDuplicate={onDuplicate}
           onChanged={onChanged}
-          onOffer={data.v3 && offersOn ? () => setOfferFor(current) : undefined}
+          onOffer={data.v3 && offersOn && postChannel(current) === "instagram" ? () => setOfferFor(current) : undefined}
         />
       )}
       <PostOfferDialog
@@ -85,6 +85,11 @@ export function PostsPanel({ data, canManage, offersOn, onNewRule, onEdit, onDup
                 )}
                 {hasPostOffer(p) && (
                   <Tag className="absolute left-2 top-2 h-4 w-4 text-white drop-shadow" aria-label={t("hasOffer")} />
+                )}
+                {postChannel(p) === "facebook" && (
+                  <span className="absolute bottom-2 right-2 rounded bg-[#1877f2] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    Facebook
+                  </span>
                 )}
                 {count > 0 && (
                   <span className="absolute bottom-2 left-2 rounded bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground">
@@ -138,7 +143,7 @@ function PostDetail({
               className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
             >
               <ExternalLink className="h-3 w-3" />
-              {t("openOnInstagram")}
+              {postChannel(post) === "facebook" ? t("openOnFacebook") : t("openOnInstagram")}
             </a>
           )}
         </div>
@@ -168,7 +173,10 @@ function PostDetail({
       )}
       {post.ai_comments_enabled === false && <p className="text-xs text-muted-foreground">{t("postAiOff")}</p>}
       <RulesList rules={rules} data={data} canManage={canManage} hidePost onEdit={onEdit} onDuplicate={onDuplicate} onChanged={onChanged} />
-      {rules.length === 0 && data.rules.some((r) => r.media_ids.length === 0 && r.active) && (
+      {rules.length === 0 &&
+        data.rules.some(
+          (r) => r.media_ids.length === 0 && r.active && (r.channels ?? ["instagram"]).includes(postChannel(post)),
+        ) && (
         <p className="text-xs text-muted-foreground">{t("generalRulesApply")}</p>
       )}
     </div>

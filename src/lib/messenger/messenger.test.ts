@@ -65,13 +65,15 @@ describe('buildMessengerAuthUrl', () => {
     expect(url.searchParams.get('state')).toBe('st')
     expect(url.searchParams.get('redirect_uri')).toMatch(/\/api\/integrations\/messenger\/callback$/)
   })
-  it('falls back to asking only the Messenger permissions', () => {
+  it('falls back to asking the Messenger and Page comment permissions', () => {
     vi.stubEnv('META_FB_LOGIN_CONFIG_ID', '')
     const url = new URL(buildMessengerAuthUrl('st'))
     expect(url.searchParams.get('scope')?.split(',')).toEqual([
       'pages_show_list',
       'pages_messaging',
       'pages_manage_metadata',
+      'pages_read_engagement',
+      'pages_manage_engagement',
       'business_management',
     ])
   })

@@ -4,7 +4,7 @@ import { addContactTagAndDispatch } from '@/lib/contacts/tag-events'
 import type { MessengerProfileInput } from './api'
 import type { InstagramConnection } from './connection'
 import { deliverRuleContent, followGate, loadKeywordRules } from './comments'
-import { pickMessageRule, type KeywordRule } from './keywords'
+import { pickMessageRule, rulesForChannel, type KeywordRule } from './keywords'
 import { instagramEngineSendText } from './send'
 import { loadInstagramSettings, type InstagramSettings } from './settings'
 import { safeErrorSummary } from '@/lib/meta/log'
@@ -121,7 +121,7 @@ export async function handleEngagementInbound(
     const text = args.customerText?.trim() ?? ''
     const trigger = args.sourceType === 'story_reply' ? 'story_replies' : 'dms'
     if (!text && trigger === 'dms') return NOTHING
-    const rules = await loadKeywordRules(db, conn.accountId)
+    const rules = rulesForChannel(await loadKeywordRules(db, conn.accountId), 'instagram')
     const hit = pickMessageRule(rules, text, trigger)
     if (!hit) return NOTHING
     await runRule(db, conn, hit.rule, base, args.igsid, settings)

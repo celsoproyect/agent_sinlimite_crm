@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse, type AccountContext } from '@/lib/auth/account'
 import type { AccountRole } from '@/lib/auth/roles'
 import { accountModuleEnabled } from '@/lib/modules-server'
-import { cleanKeywords, RULE_TRIGGERS } from './keywords'
+import { cleanKeywords, RULE_CHANNELS, RULE_TRIGGERS } from './keywords'
 
 // Shared plumbing for the /instagram page routes (phase 2, migration 079).
 
@@ -17,18 +17,57 @@ export function instagramDbError(error: { code?: string; message: string }) {
   return NextResponse.json({ error: error.message }, { status: 500 })
 }
 
-/** The role and the instagram module on, or the error response to return. */
-export async function instagramGuard(role: AccountRole): Promise<{ ctx: AccountContext } | { response: Response }> {
+/**
+ * Facebook Page comments on the /instagram rules (migration 086): the
+ * `facebook_comments` module on top of `messenger`.
+ */
+export async function facebookCommentsEnabled(
+  db: AccountContext['supabase'],
+  accountId: string,
+): Promise<boolean> {
+  return (
+    (await accountModuleEnabled(db, accountId, 'messenger')) &&
+    (await accountModuleEnabled(db, accountId, 'facebook_comments'))
+  )
+}
+
+async function guardWith(
+  role: AccountRole,
+  allowed: (ctx: AccountContext) => Promise<boolean>,
+): Promise<{ ctx: AccountContext } | { response: Response }> {
   let ctx: AccountContext
   try {
     ctx = await requireRole(role)
   } catch (err) {
     return { response: toErrorResponse(err) }
   }
-  if (!(await accountModuleEnabled(ctx.supabase, ctx.accountId, 'instagram'))) {
+  if (!(await allowed(ctx))) {
     return { response: NextResponse.json({ error: 'module_disabled' }, { status: 403 }) }
   }
   return { ctx }
+}
+
+/** The role and the instagram module on, or the error response to return. */
+export function instagramGuard(role: AccountRole): Promise<{ ctx: AccountContext } | { response: Response }> {
+  return guardWith(role, (ctx) => accountModuleEnabled(ctx.supabase, ctx.accountId, 'instagram'))
+}
+
+/**
+ * The keyword rules, posts and comment log are shared by Instagram and
+ * Facebook Page comments (086): either one on is enough.
+ */
+export function commentRulesGuard(role: AccountRole): Promise<{ ctx: AccountContext } | { response: Response }> {
+  return guardWith(
+    role,
+    async (ctx) =>
+      (await accountModuleEnabled(ctx.supabase, ctx.accountId, 'instagram')) ||
+      (await facebookCommentsEnabled(ctx.supabase, ctx.accountId)),
+  )
+}
+
+/** Instagram media ids are digits; Facebook post ids are '<page-id>_<post-id>'. */
+export function isPostId(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{5,40}(_\d{1,40})?$/.test(value)
 }
 
 function text(value: unknown, max: number): string | null {
@@ -61,7 +100,7 @@ export function parseRuleInput(
     if (raw !== null && raw !== undefined && !Array.isArray(raw)) return { error: 'invalid_media' }
     const ids: string[] = []
     for (const v of (raw ?? []) as unknown[]) {
-      if (typeof v !== 'string' || !/^\d{5,40}$/.test(v)) return { error: 'invalid_media' }
+      if (!isPostId(v)) return { error: 'invalid_media' }
       if (!ids.includes(v)) ids.push(v)
     }
     if (ids.length > 100) return { error: 'too_many_posts' }
@@ -106,6 +145,13 @@ export function parseRuleInput(
     input.triggers = [...new Set(list)]
   }
   if ('require_follow' in b) input.require_follow = b.require_follow === true
+  // Migration 086: only sent by clients that know it ran.
+  if ('channels' in b) {
+    const list = stringList(b.channels).filter((c) => (RULE_CHANNELS as readonly string[]).includes(c))
+    if (list.length === 0) return { error: 'channels_required' }
+    input.channels = RULE_CHANNELS.filter((c) => list.includes(c))
+  }
+  if ('facebook_public_reply' in b) input.facebook_public_reply = b.facebook_public_reply === true
   if (want('once_per_user')) input.once_per_user = b.once_per_user !== false
   if (want('active')) input.active = b.active !== false
 

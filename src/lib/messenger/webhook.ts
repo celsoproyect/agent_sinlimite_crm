@@ -6,7 +6,11 @@
 // where `entry.id` is the connected Page and each `messaging` item is one
 // event: a message (or an echo of one the Page sent), a postback, a
 // referral (m.me link, ad), a read watermark or a delivery.
+// Page post comments come in the same entry as `changes` (field `feed`,
+// module `facebook_comments`, migration 086): parseFacebookComments.
 // ============================================================
+
+import { toEpochMs } from '@/lib/comments/private-reply'
 
 export interface MessengerWebhookBody {
   object?: string
@@ -17,6 +21,74 @@ export interface MessengerWebhookEntry {
   id: string
   time?: number
   messaging?: RawMessaging[]
+  changes?: RawPageChange[]
+}
+
+/** A Page webhook `changes` item; `feed` values per Meta's "Webhooks for Pages" reference. */
+interface RawPageChange {
+  field?: string
+  value?: {
+    item?: string
+    verb?: string
+    comment_id?: string
+    post_id?: string
+    parent_id?: string
+    from?: { id?: string; name?: string }
+    message?: string
+    created_time?: number | string
+    published?: number
+    post?: { status_type?: string; permalink_url?: string; id?: string }
+  } | null
+}
+
+/** A new comment on one of the Page's posts. */
+export interface FacebookComment {
+  commentId: string
+  /** '<page-id>_<post-id>' */
+  postId: string
+  /** The comment it answers when it's a reply in a thread (else = postId or null). */
+  parentId: string | null
+  /** The commenter. Their Messenger PSID comes back from the private reply. */
+  fromId: string
+  fromName: string | null
+  text: string
+  /** ms; from `created_time` (seconds) or the entry time. */
+  createdAt: number | null
+  permalink: string | null
+}
+
+/**
+ * The new comments of one Page entry. Only `feed` changes with item
+ * `comment` and verb `add`: edits, deletes, hides, reactions, posts and
+ * shares are ignored, and so are the Page's own comments (its replies,
+ * ours included) and unpublished ones. Pure.
+ */
+export function parseFacebookComments(entry: MessengerWebhookEntry): FacebookComment[] {
+  const out: FacebookComment[] = []
+  const pageId = String(entry.id ?? '')
+  for (const change of entry.changes ?? []) {
+    if (change.field !== 'feed') continue
+    const v = change.value
+    if (!v || v.item !== 'comment' || v.verb !== 'add') continue
+    if (v.published === 0) continue
+    const commentId = v.comment_id ? String(v.comment_id) : ''
+    const postId = v.post_id ? String(v.post_id) : ''
+    const fromId = v.from?.id ? String(v.from.id) : ''
+    if (!commentId || !postId || !fromId) continue
+    if (fromId === pageId) continue
+    const parent = v.parent_id ? String(v.parent_id) : null
+    out.push({
+      commentId,
+      postId,
+      parentId: parent && parent !== postId ? parent : null,
+      fromId,
+      fromName: v.from?.name?.trim() || null,
+      text: typeof v.message === 'string' ? v.message : '',
+      createdAt: toEpochMs(v.created_time ?? null) ?? toEpochMs(entry.time ?? null),
+      permalink: v.post?.permalink_url ?? null,
+    })
+  }
+  return out
 }
 
 interface RawAttachment {

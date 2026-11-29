@@ -8,20 +8,20 @@ import { assignChatWithoutAi } from '@/lib/assignment/server'
 import { isAiBookingSlotReply } from '@/lib/ai/providers/shared'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import { accountModuleEnabled } from '@/lib/modules-server'
-import { isUniqueViolation } from '@/lib/contacts/dedupe'
 import { mirrorUrl } from '@/lib/instagram/contacts'
 import { logMetaError, safeErrorSummary } from '@/lib/meta/log'
-import { fetchMessengerUser } from './api'
-import { MESSENGER_PLACEHOLDER_NAME } from './placeholder'
 import { findMessengerConnectionByPage, type MessengerConnection } from './connection'
+import { findOrCreateContact, findOrCreateConversation, saveSource } from './contacts'
+import { deliverPendingFacebookRuleContent, processFacebookComments } from './comments'
+import { ruleIdFromPayload } from '@/lib/instagram/keywords'
 import { wasSentByUsOnMessenger } from './send'
 import {
   describeMessengerEvent,
   isOwnAppEcho,
   messengerReferralSource,
+  parseFacebookComments,
   parseMessengerEntry,
   type MessengerEvent,
-  type MessengerSource,
   type MessengerWebhookBody,
 } from './webhook'
 
@@ -48,7 +48,9 @@ export async function processMessengerWebhook(body: MessengerWebhookBody): Promi
   const echoes: Promise<void>[] = []
   for (const entry of body.entry ?? []) {
     const events = parseMessengerEntry(entry)
-    if (events.length === 0) continue
+    // Page post comments (field `feed`, module `facebook_comments`).
+    const comments = parseFacebookComments(entry)
+    if (events.length === 0 && comments.length === 0) continue
     const conn = await findMessengerConnectionByPage(db, entry.id)
     if (!conn) {
       console.warn('[messenger] webhook for an unconnected Page:', entry.id)
@@ -58,6 +60,9 @@ export async function processMessengerWebhook(body: MessengerWebhookBody): Promi
     if (!conn.connectedBy) {
       const { data: account } = await db.from('accounts').select('owner_user_id').eq('id', conn.accountId).maybeSingle()
       conn.connectedBy = (account?.owner_user_id as string | undefined) ?? null
+    }
+    if (comments.length > 0) {
+      await processFacebookComments(db, conn, comments).catch((err) => logMetaError('messenger', 'page comments failed', err))
     }
     for (const event of events) {
       try {
@@ -71,93 +76,6 @@ export async function processMessengerWebhook(body: MessengerWebhookBody): Promi
     }
   }
   await Promise.all(echoes)
-}
-
-interface ContactRow {
-  id: string
-  name: string | null
-}
-
-async function findOrCreateContact(
-  db: SupabaseClient,
-  conn: MessengerConnection,
-  psid: string,
-): Promise<{ contact: ContactRow; created: boolean } | null> {
-  const find = async () => {
-    const { data, error } = await db
-      .from('contacts')
-      .select('id, name')
-      .eq('account_id', conn.accountId)
-      .eq('messenger_id', psid)
-      .maybeSingle()
-    if (error) console.error('[messenger] contact lookup failed:', error.code)
-    return (data as ContactRow | null) ?? null
-  }
-  const existing = await find()
-  if (existing) return { contact: existing, created: false }
-
-  const profile = await fetchMessengerUser(conn.accessToken, psid)
-  const avatar = profile?.profilePic ? await mirrorUrl(conn.accountId, `fb-avatar-${psid}`, profile.profilePic, null) : null
-  const { data, error } = await db
-    .from('contacts')
-    .insert({
-      account_id: conn.accountId,
-      user_id: conn.connectedBy,
-      phone: '',
-      name: profile?.name || MESSENGER_PLACEHOLDER_NAME,
-      messenger_id: psid,
-      avatar_url: avatar,
-    })
-    .select('id, name')
-    .single()
-  if (error) {
-    if (isUniqueViolation(error)) {
-      const raced = await find()
-      if (raced) return { contact: raced, created: false }
-    }
-    console.error('[messenger] creating the contact failed:', JSON.stringify(safeErrorSummary(error)))
-    return null
-  }
-  return { contact: data as ContactRow, created: true }
-}
-
-async function findOrCreateConversation(
-  db: SupabaseClient,
-  conn: MessengerConnection,
-  contactId: string,
-): Promise<{ conversation: { id: string; status: string | null }; created: boolean } | null> {
-  const find = async () => {
-    const { data } = await db
-      .from('conversations')
-      .select('id, status')
-      .eq('account_id', conn.accountId)
-      .eq('contact_id', contactId)
-      .order('created_at', { ascending: true })
-      .limit(1)
-    return data?.[0] ?? null
-  }
-  const existing = await find()
-  if (existing) return { conversation: existing, created: false }
-  const { data, error } = await db
-    .from('conversations')
-    .insert({ account_id: conn.accountId, user_id: conn.connectedBy, contact_id: contactId, channel: 'messenger' })
-    .select('id, status')
-    .single()
-  if (error) {
-    if (isUniqueViolation(error)) {
-      const raced = await find()
-      if (raced) return { conversation: raced, created: false }
-    }
-    console.error('[messenger] creating the conversation failed:', JSON.stringify(safeErrorSummary(error)))
-    return null
-  }
-  return { conversation: data, created: true }
-}
-
-async function saveSource(db: SupabaseClient, conversationId: string, source: MessengerSource | null): Promise<void> {
-  if (!source) return
-  const { error } = await db.from('conversations').update({ source }).eq('id', conversationId)
-  if (error && error.code !== '42703') console.error('[messenger] saving the source failed:', error.code)
 }
 
 async function handleCustomerEvent(
@@ -240,6 +158,30 @@ async function handleCustomerEvent(
   const inboundText = parts.map((p) => p.contentText).filter(Boolean).join('\n')
   const interactiveReplyId = first.interactiveReplyId
   const userId = conn.connectedBy ?? ''
+
+  // The answer to a Page comment rule's private reply (its button, or
+  // anything typed back, module `facebook_comments`): the window is open
+  // now, so the rule's content goes out and stands in for the agent's reply.
+  const tappedRuleId = ruleIdFromPayload(interactiveReplyId)
+  const deliveredRule = await deliverPendingFacebookRuleContent(db, conn, {
+    contactId: contact.id,
+    conversationId: conversation.id,
+    tappedRuleId,
+  }).catch((err) => {
+    logMetaError('messenger', 'delivering the comment rule content failed', err)
+    return false
+  })
+  if (tappedRuleId || deliveredRule) {
+    await dispatchWebhookEvent(db, conn.accountId, 'message.received', {
+      conversation_id: conversation.id,
+      contact_id: contact.id,
+      whatsapp_message_id: first.mid,
+      content_type: first.contentType,
+      text: inboundText || null,
+      channel: 'messenger',
+    })
+    return
+  }
 
   const flowResult = await dispatchInboundToFlows({
     accountId: conn.accountId,

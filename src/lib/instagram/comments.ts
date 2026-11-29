@@ -26,6 +26,7 @@ import {
   pickPublicReply,
   pickRule,
   ruleButtonPayload,
+  rulesForChannel,
   ruleContentText,
   threadReplyText,
   type KeywordRule,
@@ -212,7 +213,8 @@ async function processComment(
   const logId = claimed.id as string
 
   const post = comment.mediaId ? await ensurePost(db, conn, comment.mediaId).catch(() => null) : null
-  const rules = await loadKeywordRules(db, conn.accountId)
+  // Only the rules that answer on Instagram (086 adds Facebook Page rules).
+  const rules = rulesForChannel(await loadKeywordRules(db, conn.accountId), 'instagram')
   const hit = pickRule(rules, { mediaId: comment.mediaId, text: comment.text })
   const sourcePatch = comment.source === 'live' ? { source: 'live' } : {}
   if (!hit) {
@@ -583,22 +585,26 @@ export async function deliverPendingRuleContent(
     followGateText?: string
   },
 ): Promise<boolean> {
+  // `*` (not `channel`) so this keeps working before migration 086; a
+  // Facebook Page comment's pending button is delivered on Messenger.
   let query = db
     .from('instagram_comments')
-    .select('id, rule_id, created_at')
+    .select('*')
     .eq('account_id', args.accountId)
     .eq('igsid', args.igsid)
     .eq('dm_status', 'awaiting_tap')
     .gte('created_at', new Date(Date.now() - PRIVATE_REPLY_WINDOW_MS).toISOString())
     .order('created_at', { ascending: false })
-    .limit(1)
+    .limit(5)
   if (args.tappedRuleId) query = query.eq('rule_id', args.tappedRuleId)
   const { data: pendingRows, error } = await query
   if (error) {
     if (!isMissingTable(error)) console.error('[instagram] pending rule lookup failed:', safeErrorSummary(error))
     return false
   }
-  const pending = pendingRows?.[0] as { id: string; rule_id: string | null } | undefined
+  const pending = ((pendingRows ?? []) as { id: string; rule_id: string | null; channel?: string | null }[]).find(
+    (r) => (r.channel ?? 'instagram') === 'instagram',
+  )
   const ruleId = args.tappedRuleId ?? pending?.rule_id ?? null
   if (!ruleId) return false
 
@@ -609,7 +615,8 @@ export async function deliverPendingRuleContent(
     .eq('account_id', args.accountId)
     .maybeSingle()
   const rule = ruleRow ? normalizeRule(ruleRow as Record<string, unknown>) : null
-  if (!rule) return false
+  // A Facebook-only rule (086) is never delivered on Instagram.
+  if (!rule || !rule.channels.includes('instagram')) return false
 
   const base = { accountId: args.accountId, conversationId: args.conversationId, contactId: args.contactId }
   // "Follow me to get it" (082): not a follower yet → ask again, same button.
@@ -659,6 +666,21 @@ export async function followGate(
   return true
 }
 
+type RuleBase = { accountId: string; conversationId: string; contactId: string }
+
+/** How a rule's content reaches the person: Instagram DMs or Messenger (086). */
+export interface RuleSenders {
+  label: string
+  text: (args: RuleBase & { text: string }) => Promise<unknown>
+  media: (args: RuleBase & { kind: 'image' | 'document'; link: string; caption?: string }) => Promise<unknown>
+}
+
+const INSTAGRAM_SENDERS: RuleSenders = {
+  label: 'instagram',
+  text: instagramEngineSendText,
+  media: instagramEngineSendMedia,
+}
+
 /**
  * A rule's content in an open conversation: the catalog item, the file,
  * the text and link, then the automation it starts.
@@ -666,8 +688,10 @@ export async function followGate(
 export async function deliverRuleContent(
   db: SupabaseClient,
   rule: KeywordRule,
-  base: { accountId: string; conversationId: string; contactId: string },
+  base: RuleBase,
+  senders: RuleSenders = INSTAGRAM_SENDERS,
 ): Promise<void> {
+  const tag = `[${senders.label}]`
   if (rule.catalog_item_id) {
     const { data: item } = await db
       .from('ai_attachments')
@@ -676,31 +700,31 @@ export async function deliverRuleContent(
       .eq('account_id', base.accountId)
       .maybeSingle()
     if (item?.media_url) {
-      await instagramEngineSendMedia({
+      await senders.media({
         ...base,
         kind: item.kind === 'document' ? 'document' : 'image',
         link: item.media_url as string,
         caption: (item.name as string) || undefined,
-      }).catch((err) => console.error('[instagram] sending the rule catalog item failed:', safeErrorSummary(err)))
+      }).catch((err) => console.error(`${tag} sending the rule catalog item failed:`, safeErrorSummary(err)))
     }
   }
   // The rule's own file (080): a PDF or a picture. Instagram refuses some
   // files; the customer then gets the link to it instead.
   if (rule.dm_media_url) {
     const kind = rule.dm_media_kind ?? 'document'
-    await instagramEngineSendMedia({ ...base, kind, link: rule.dm_media_url }).catch(async (err) => {
-      console.error('[instagram] sending the rule file failed, sending its link:', safeErrorSummary(err))
+    await senders.media({ ...base, kind, link: rule.dm_media_url }).catch(async (err) => {
+      console.error(`${tag} sending the rule file failed, sending its link:`, safeErrorSummary(err))
       const label = rule.dm_media_name?.trim() || (kind === 'document' ? '📄 Documento' : '🖼️ Imagen')
-      await instagramEngineSendText({ ...base, text: `${label}
+      await senders.text({ ...base, text: `${label}
 ${rule.dm_media_url}` }).catch((err2) =>
-        console.error('[instagram] sending the rule file link failed:', err2),
+        console.error(`${tag} sending the rule file link failed:`, err2),
       )
     })
   }
   const text = ruleContentText(rule)
   if (text) {
-    await instagramEngineSendText({ ...base, text }).catch((err) =>
-      console.error('[instagram] sending the rule content failed:', safeErrorSummary(err)),
+    await senders.text({ ...base, text }).catch((err) =>
+      console.error(`${tag} sending the rule content failed:`, safeErrorSummary(err)),
     )
   }
   // Then the automation the rule starts (e.g. qualify the lead): the
@@ -710,7 +734,7 @@ ${rule.dm_media_url}` }).catch((err2) =>
       accountId: base.accountId,
       automationId: rule.automation_id,
       contactId: base.contactId,
-      context: { conversation_id: base.conversationId, vars: { instagram_rule: rule.name } },
+      context: { conversation_id: base.conversationId, vars: { instagram_rule: rule.name, rule_channel: senders.label } },
     })
   }
 }

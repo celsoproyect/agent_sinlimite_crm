@@ -49,6 +49,8 @@ function rule(over: Partial<KeywordRule>): KeywordRule {
     automation_id: null,
     triggers: ['comments'],
     require_follow: false,
+    channels: ['instagram'],
+    facebook_public_reply: false,
     ...over,
   }
 }

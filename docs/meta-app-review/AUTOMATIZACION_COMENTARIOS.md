@@ -53,4 +53,48 @@ Fuentes: developers.facebook.com → Instagram Platform → *Private Replies*; M
 
 ## Facebook (páginas)
 
-Ver la sección "Facebook" más abajo (fase 2).
+Desde la migración 086 y el módulo `facebook_comments` (encima de `messenger`, apagado por defecto), las mismas reglas de palabras clave responden también a los comentarios en las publicaciones de la página de Facebook conectada. Se usan la misma pantalla (`/instagram`, pestaña Palabras clave) y el mismo motor (`pickRule`).
+
+### Flujo
+
+1. **Webhook.** `/api/messenger/webhook` (objeto `page`) recibe el campo `feed`. `parseFacebookComments` (`src/lib/messenger/webhook.ts`) solo acepta `item = comment` con `verb = add`. Ignora las ediciones, los borrados, las reacciones, las publicaciones nuevas, los comentarios no publicados (`published = 0`) y los comentarios de la propia página (`from.id` igual al id de la página). La hora sale de `created_time`, o de `entry.time` si no viene.
+2. **Idempotencia.** `processFacebookComment` (`src/lib/messenger/comments.ts`) reclama el comentario insertándolo en `instagram_comments` con `channel = 'facebook'`. El índice único `(account_id, comment_id)` detiene un webhook reenviado.
+3. **Regla.** Solo las reglas cuyo `channels` incluye `facebook` (`rulesForChannel`), de la cuenta dueña de la página. Las de una publicación concreta van primero, luego las de todas las publicaciones y luego las de "cualquier comentario".
+4. **Respuesta pública** (opcional, apagada por defecto): solo si la regla tiene `facebook_public_reply`. Es `POST /{comment-id}/comments` con el token de la página (`pages_manage_engagement`), y `{{username}}` se cambia por el nombre de pila.
+5. **Respuesta privada:** `POST /{page-id}/messages` con `recipient: { comment_id }` y el token de la página (`pages_messaging`). Es **un solo mensaje**:
+   - con botón, es una plantilla de botones con el postback `IGRULE:<id>` y queda `awaiting_tap`;
+   - sin botón, es el texto de la regla con su enlace;
+   - si Meta rechaza la plantilla con un 4xx, en su lugar va el texto con el enlace, y sigue siendo el único mensaje;
+   - un error de red o un 5xx deja `failed` sin segundo intento.
+6. **Plazo.** `canStillReplyPrivately` corta 1 hora antes de los 7 días. Lo que se pase queda `expired`.
+7. **Después.** La respuesta trae el PSID (`recipient_id`), con el que se abre la conversación de Messenger en la bandeja. No se envía nada más hasta que la persona toca el botón o escribe. Entonces `deliverPendingFacebookRuleContent` (desde `src/lib/messenger/inbound.ts`) reclama la fila (`awaiting_tap` → `delivered`) y envía, dentro de la ventana de 24 horas, el artículo del catálogo, el archivo (PDF o imagen), el texto con el enlace y la automatización. Un doble toque no entrega dos veces, y ese mensaje no pasa por la IA ni por los flujos.
+8. **Respuesta a mano.** En la pestaña Comentarios, la misma ruta (`/api/instagram/comments/[id]/reply`) responde en Facebook cuando la fila es de Facebook, con las mismas comprobaciones (un solo mensaje privado y 7 días).
+
+### Aislamiento
+
+- **Entre cuentas.** Una página pertenece a una sola cuenta del CRM (`findMessengerConnectionByPage`). Las reglas, las filas y la entrega pendiente se filtran siempre por `account_id`, y el mismo `comment_id` en dos cuentas son dos filas distintas (con tests).
+- **Entre canales.**
+  - Instagram solo usa las reglas con `instagram` y nunca entrega ni reclama una fila de Facebook.
+  - Facebook solo usa las reglas con `facebook`.
+  - Las filas de Facebook no cuentan para el límite por hora de Instagram (`dm_sent_at`), no entran en la cola y tienen `source = 'facebook'`, así que no aparecen en el informe de Instagram.
+- **Antes de la migración 086** el comentario no se puede registrar (falta la columna `channel`), así que no se responde nada.
+
+### Decisiones conservadoras
+
+- No hay IA de comentarios ni ofertas por publicación en Facebook: solo reglas.
+- No hay requisito de "seguir la cuenta" en Facebook.
+- El campo `feed` se suscribe al conectar. Las páginas conectadas antes deben reconectarse. Si Meta rechaza `feed` (falta el permiso), la bandeja de Messenger se conecta igual, sin comentarios.
+- Si la respuesta privada no trae PSID, no se puede abrir la conversación y el contenido no se entrega al tocar el botón. Meta siempre lo devuelve en la documentación actual.
+
+### Tests
+
+`src/lib/messenger/comments.test.ts`:
+
+- el parseo de `feed`;
+- la plantilla de botones;
+- la idempotencia;
+- los 7 días;
+- el reintento solo ante un 4xx;
+- que no se envía nada hasta que la persona responde, y luego una sola entrega;
+- el aislamiento entre cuentas y entre canales;
+- la migración pendiente.

@@ -103,12 +103,15 @@ export function CommentsPanel({ data, canReply }: { data: InstagramPageData; can
               <li key={c.id} className="space-y-2 rounded-lg border border-border bg-card p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-sm text-foreground">
-                    <span className="font-medium">@{c.username ?? "—"}</span> <span className="break-words">{c.text}</span>
+                    <span className="font-medium">
+                      {c.channel === "facebook" ? (c.username ?? "—") : `@${c.username ?? "—"}`}
+                    </span> <span className="break-words">{c.text}</span>
                   </p>
                   <span className="text-xs text-muted-foreground">{fmt.format(new Date(c.created_at))}</span>
                 </div>
                 <p className="break-words text-xs text-muted-foreground">
                   {[
+                    c.channel === "facebook" ? "Facebook" : null,
                     c.source && KNOWN_SOURCES.includes(c.source) ? t(`commentSource.${c.source}`) : null,
                     post ? postLabel(post, t) : null,
                     t(`commentStatus.${["replied", "no_match", "skipped", "error", "processing"].includes(c.status) ? c.status : "all"}`),

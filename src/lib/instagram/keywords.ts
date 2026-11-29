@@ -9,6 +9,8 @@
 // post's "any comment" rule, then a general "any comment" rule.
 // A rule covers a list of posts (migration 080, `media_ids`); an empty
 // list makes it general (every post).
+// A rule answers on Instagram, on the Facebook Page or on both (migration
+// 086, `channels`); Facebook post ids look like `<page-id>_<post-id>`.
 // ============================================================
 
 export type RuleMediaKind = 'image' | 'document'
@@ -20,6 +22,17 @@ export type RuleTrigger = (typeof RULE_TRIGGERS)[number]
 export function normalizeTriggers(raw: unknown): RuleTrigger[] {
   const list = Array.isArray(raw) ? raw.filter((t): t is RuleTrigger => (RULE_TRIGGERS as readonly string[]).includes(t as string)) : []
   return list.length ? [...new Set(list)] : ['comments']
+}
+
+/** Where a rule's comments come from (migration 086). */
+export const RULE_CHANNELS = ['instagram', 'facebook'] as const
+export type RuleChannel = (typeof RULE_CHANNELS)[number]
+
+export function normalizeChannels(raw: unknown): RuleChannel[] {
+  const list = Array.isArray(raw)
+    ? raw.filter((c): c is RuleChannel => (RULE_CHANNELS as readonly string[]).includes(c as string))
+    : []
+  return list.length ? RULE_CHANNELS.filter((c) => list.includes(c)) : ['instagram']
 }
 
 export interface KeywordRule {
@@ -49,6 +62,10 @@ export interface KeywordRule {
   /** Deliver the content only to followers of the account (082). */
   require_follow: boolean
   once_per_user: boolean
+  /** Instagram, Facebook or both (086); before 086 = Instagram only. */
+  channels: RuleChannel[]
+  /** Facebook only: also post `public_replies` under the comment (086, off by default). */
+  facebook_public_reply: boolean
   active: boolean
   is_sample?: boolean
   created_at?: string
@@ -76,8 +93,15 @@ export function normalizeRule(row: Record<string, unknown>): KeywordRule {
     automation_id: r.automation_id ?? null,
     triggers: normalizeTriggers(r.triggers),
     require_follow: r.require_follow === true,
+    channels: normalizeChannels(r.channels),
+    facebook_public_reply: r.facebook_public_reply === true,
     is_sample: r.is_sample ?? false,
   }
+}
+
+/** The rules that answer on one channel. */
+export function rulesForChannel<T extends Partial<Pick<KeywordRule, 'channels'>>>(rules: T[], channel: RuleChannel): T[] {
+  return rules.filter((r) => (r.channels?.length ? r.channels : ['instagram']).includes(channel))
 }
 
 /** Whether a rule covers every post (no list of its own). */
@@ -164,8 +188,13 @@ export function cleanKeywords(raw: string[]): string[] {
   return out.slice(0, 30)
 }
 
-/** Two rules answer on a common post (or are both general). */
-function sameScope(a: Pick<KeywordRule, 'media_ids'>, b: Pick<KeywordRule, 'media_ids'>): boolean {
+type ScopeFields = Pick<KeywordRule, 'media_ids'> & Partial<Pick<KeywordRule, 'channels'>>
+
+/** Two rules answer on a common channel and a common post (or are both general). */
+function sameScope(a: ScopeFields, b: ScopeFields): boolean {
+  const ca = a.channels?.length ? a.channels : ['instagram']
+  const cb = b.channels?.length ? b.channels : ['instagram']
+  if (!ca.some((c) => cb.includes(c))) return false
   if (isGeneralRule(a) || isGeneralRule(b)) return isGeneralRule(a) && isGeneralRule(b)
   return a.media_ids.some((m) => b.media_ids.includes(m))
 }
@@ -176,8 +205,9 @@ function sameScope(a: Pick<KeywordRule, 'media_ids'>, b: Pick<KeywordRule, 'medi
  * first one would always win.
  */
 export function keywordConflicts(
-  rule: Pick<KeywordRule, 'id' | 'media_ids' | 'keywords' | 'match_any' | 'active'>,
-  others: Pick<KeywordRule, 'id' | 'media_ids' | 'keywords' | 'match_any' | 'active' | 'name'>[],
+  rule: Pick<KeywordRule, 'id' | 'media_ids' | 'keywords' | 'match_any' | 'active'> & Partial<Pick<KeywordRule, 'channels'>>,
+  others: (Pick<KeywordRule, 'id' | 'media_ids' | 'keywords' | 'match_any' | 'active' | 'name'> &
+    Partial<Pick<KeywordRule, 'channels'>>)[],
 ): { keyword: string; ruleId: string; ruleName: string }[] {
   if (!rule.active) return []
   const out: { keyword: string; ruleId: string; ruleName: string }[] = []

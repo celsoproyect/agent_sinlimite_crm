@@ -197,7 +197,8 @@
     "instagramEngagementModule": "Instagram: stories, menu and ice breakers",
     "instagramReportsModule": "Instagram: results per post",
     "instagramLinksModule": "Instagram: campaign links & QR",
-    "messengerModule": "Facebook Messenger"
+    "messengerModule": "Facebook Messenger",
+    "facebookCommentsModule": "Facebook: comment replies"
   },
   "Push": {
     "title": "Notifications on this device",
@@ -1315,15 +1316,17 @@
     "permissions": {
       "title": "Which permissions it asks for, and why",
       "description": "When you connect, Meta shows you these permissions. This is what the CRM does with each one:",
-      "footer": "The CRM never posts on your behalf, doesn't read your Facebook posts and doesn't sell your data. You can disconnect at any time: access is deleted at once and the data received is deleted within 30 days.",
+      "footer": "The CRM never posts on its own: it only answers comments following the rules you create (the public reply on Facebook is optional and off by default). It reads the Page's posts and comments only to apply those rules, and it doesn't sell your data. You can disconnect at any time: access is deleted at once and the data received is deleted within 30 days.",
       "scopes": {
         "instagram_business_basic": "See your professional account's name, photo and posts, to show it here and link comments to each post.",
-        "instagram_business_manage_messages": "Receive direct messages in the inbox and reply to them (your team or the AI agent).",
-        "instagram_business_manage_comments": "Read comments on your posts and reply to or hide them according to your keyword rules.",
+        "instagram_business_manage_messages": "Receive direct messages in the inbox and reply to them (your team or the AI agent), including the private message sent when someone comments a keyword.",
+        "instagram_business_manage_comments": "Read the comments on your posts, reply to or hide them following your keyword rules, and send one private reply to the person who commented the keyword.",
         "pages_show_list": "See the list of Facebook Pages you manage, so you can pick the one to connect.",
-        "pages_messaging": "Receive the Page's Messenger messages in the inbox and reply to them (your team or the AI agent).",
-        "pages_manage_metadata": "Subscribe the Page to Messenger webhooks, so new messages reach the CRM right away.",
-        "business_management": "Find the Pages that belong to your Meta business portfolio (Business Manager) when connecting."
+        "pages_messaging": "Receive the Page's Messenger messages in the inbox and reply to them (your team or the AI agent), including the single private reply to someone who comments a keyword on a Page post.",
+        "pages_manage_metadata": "Subscribe the Page to the Messenger and new-comment (feed) webhooks, so they reach the CRM right away.",
+        "business_management": "Find the Pages that belong to your Meta business portfolio (Business Manager) when connecting.",
+        "pages_read_engagement": "Read the Page's posts and new comments, to show them here and tell which comment matches your keyword rules.",
+        "pages_manage_engagement": "Post the public reply under a comment, only if you turn it on in the rule (it is off by default)."
       }
     },
     "messenger": {
@@ -4383,7 +4386,8 @@
       "invalid_date": "The date isn't valid.",
       "invalid_catalog_item_id": "The catalog item isn't valid.",
       "invalid_body": "The data sent isn't valid.",
-      "not_found": "Not found."
+      "not_found": "Not found.",
+      "channels_required": "Pick at least one channel."
     },
     "duplicate": "Duplicate",
     "duplicateRule": "Duplicate rule",
@@ -4506,7 +4510,19 @@
     "editOffer": "Edit offer",
     "addOffer": "Add offer",
     "validUntil": "valid until {date}",
-    "postAiOff": "The AI doesn't answer this post's comments."
+    "postAiOff": "The AI doesn't answer this post's comments.",
+    "ruleChannel": "Channel",
+    "ruleChannelHint": "Where this rule answers: on Instagram, on your Facebook Page posts, or on both.",
+    "ruleChannels": {
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "both": "Instagram and Facebook"
+    },
+    "facebookPublicReply": "Also reply publicly on Facebook",
+    "facebookPublicReplyHint": "Off by default. When on, one of the public replies above is posted under the Facebook comment. The private message goes either way.",
+    "needsMigration086": "To answer Facebook comments, migration 086 has to be applied in Supabase.",
+    "facebookNotConnected": "The Facebook Page is not connected (or it has to be reconnected to receive comments).",
+    "openOnFacebook": "Open on Facebook"
   },
   "InstagramLinks": {
     "howTitle": "How it works",
