@@ -19,7 +19,7 @@ Las secciones siguen el orden en que se configura. Los nombres de los menús son
    | `META_WEBHOOK_VERIFY_TOKEN` | Una cadena larga al azar (`openssl rand -hex 32`); la misma que pegas en el webhook de Messenger |
    | `META_FB_LOGIN_CONFIG_ID` | El ID de la configuración del paso 3 |
    | `META_GRAPH_VERSION` | `v27.0` (opcional; es el valor por defecto) |
-   | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram → Configuración de la API con inicio de sesión de Instagram |
+   | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram → Configuración de la API con inicio de sesión de Instagram. El secreto también firma los callbacks de desautorización y eliminación de Instagram |
    | `INSTAGRAM_WEBHOOK_VERIFY_TOKEN` | Otra cadena al azar, la que pegas en el webhook de Instagram |
    | `ENCRYPTION_KEY` | La que ya existe. No la cambies: cifra los tokens de WhatsApp, Instagram y Messenger |
    | `NEXT_PUBLIC_SITE_URL` | `https://app.crm.agentesinlimite.com` |
@@ -54,6 +54,15 @@ Panel → Casos de uso → "Administrar mensajes y contenido en Instagram" → C
    - URI de redirección de OAuth: `https://app.crm.agentesinlimite.com/api/integrations/instagram/callback`
    - URL de devolución de llamada para desautorizar: `https://app.crm.agentesinlimite.com/api/instagram/deauthorize`
    - URL de solicitud de eliminación de datos: `https://app.crm.agentesinlimite.com/api/instagram/data-deletion`
+
+   Los dos callbacks reciben el `signed_request` de Meta y solo lo aceptan si está firmado con **`INSTAGRAM_APP_SECRET`** (la clave secreta de la app de Instagram de esta pantalla, no la de Configuración → Básica). Si esa variable falta en Dokploy, responden 400 y Meta marca el callback como fallido.
+
+   | Callback | Qué hace | Respuesta |
+   |---|---|---|
+   | Desautorizar | Borra el token al instante y programa el borrado de los datos de Instagram a 30 días (se cancela si la misma cuenta se vuelve a conectar) | `{ "ok": true }` |
+   | Eliminación de datos | Borra el token y purga en el momento conversaciones, mensajes, archivos, comentarios, publicaciones y contactos que solo vinieron de Instagram | `{ "url": "https://app.crm.agentesinlimite.com/data-deletion?code=IGD-…", "confirmation_code": "IGD-…" }` |
+
+   La página de estado `https://app.crm.agentesinlimite.com/data-deletion?code=IGD-…` es pública (sin login) y muestra si el borrado está programado o completado. Los códigos de Messenger usan la misma página con prefijo `FBD-`.
 
 ## 3. Inicio de sesión con Facebook para empresas (Messenger)
 

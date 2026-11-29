@@ -41,7 +41,7 @@ function base64UrlDecode(input: string): Buffer {
 /**
  * Verifies Meta's `signed_request` (`<sig>.<payload>`, HMAC-SHA256 of the
  * payload with the app secret) and returns the user id it carries. Any of
- * `secrets` may have signed it (Instagram app secret, Meta app secret).
+ * `secrets` may have signed it; each callback passes only its own app's.
  */
 export function parseSignedRequest(
   signedRequest: string | null | undefined,
@@ -69,8 +69,15 @@ export function parseSignedRequest(
   return { userId: String(userId), issuedAt: typeof data.issued_at === 'number' ? data.issued_at : null }
 }
 
+/**
+ * Instagram API with Instagram Login signs its deauthorize and data
+ * deletion callbacks with the Instagram app secret only. The Meta app
+ * secret is NOT accepted here, so a Facebook Login signed_request can't
+ * trigger an Instagram purge (Facebook's callbacks live in /api/facebook).
+ */
 export function instagramSigningSecrets(): string[] {
-  return [process.env.INSTAGRAM_APP_SECRET, process.env.META_APP_SECRET].filter((s): s is string => !!s)
+  const secret = process.env.INSTAGRAM_APP_SECRET?.trim()
+  return secret ? [secret] : []
 }
 
 /** Short code people can read out ("IGD-7F3K9QX2M4"; Messenger's start with FBD-). */
