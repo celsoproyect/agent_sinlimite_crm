@@ -198,7 +198,8 @@
     "instagramReportsModule": "Instagram: resultados por publicación",
     "instagramLinksModule": "Instagram: enlaces y QR de campaña",
     "messengerModule": "Facebook Messenger",
-    "facebookCommentsModule": "Facebook: respuestas a comentarios"
+    "facebookCommentsModule": "Facebook: respuestas a comentarios",
+    "whatsappEmbeddedSignupModule": "WhatsApp: conexión de clientes (Embedded Signup)"
   },
   "Push": {
     "title": "Notificaciones en este dispositivo",
@@ -1158,8 +1159,19 @@
   "Channels": {
     "page": {
       "title": "Canales",
-      "description": "Conecta fuentes externas — un widget web, un formulario de captación de leads y notificaciones al propietario — a este CRM.",
-      "adminOnly": "Solo los propietarios y administradores de la cuenta pueden configurar los canales."
+      "description": "Conecta tus canales a este CRM: cada uno en su pestaña.",
+      "adminOnly": "Solo los propietarios y administradores de la cuenta pueden configurar los canales.",
+      "tabs": {
+        "whatsapp": "WhatsApp",
+        "instagram": "Instagram",
+        "facebook": "Facebook",
+        "web": "Web",
+        "telegram": "Telegram",
+        "widget": "Widget web",
+        "form": "Conectar formulario web"
+      },
+      "whatsappManual": "Conexión manual (avanzado)",
+      "whatsappManualDesc": "Pega el identificador del número, el de la cuenta de WhatsApp Business y un token permanente. Úsala solo si Soporte te lo indica."
     },
     "widget": {
       "title": "Widget web",
@@ -1370,6 +1382,67 @@
         "in_use": "Esa página ya está conectada a otra cuenta del CRM.",
         "no_pages": "No encontramos páginas de Facebook que puedas administrar. Revisa que diste acceso a la página al conectar.",
         "no_messaging": "Tu rol en esa página no permite responder mensajes."
+      }
+    },
+    "whatsappEs": {
+      "title": "Conectar WhatsApp",
+      "description": "Conecta tu número de WhatsApp Business con la ventana oficial de Meta. No necesitas copiar tokens ni identificadores.",
+      "loadFailed": "No se pudo cargar el estado de WhatsApp.",
+      "retry": "Reintentar",
+      "migrationPending": "Falta aplicar la migración 087 en la base de datos: la conexión funciona, pero no se guardan el modo ni el historial de sesiones.",
+      "notConfigured": "La conexión automática aún no está configurada en la plataforma (META_WA_ES_CONFIG_ID). Pídele al administrador que la active.",
+      "statusConnected": "WhatsApp conectado",
+      "statusDisconnected": "WhatsApp desconectado",
+      "numberId": "Número {id}",
+      "mode": {
+        "manual": "conexión manual",
+        "embedded": "conexión automática",
+        "direct": "número de la plataforma"
+      },
+      "coexistenceBadge": "también en la app WhatsApp Business",
+      "history": {
+        "importing": "Importando el historial de chats de la app (puede tardar unos minutos)…",
+        "done": "Historial de chats importado.",
+        "declined": "No se compartió el historial de chats: solo verás los mensajes nuevos."
+      },
+      "registrationError": "Meta no pudo registrar el número: {message}",
+      "offboarded": "Meta avisó que esta cuenta de WhatsApp se desvinculó. Vuelve a conectarla para seguir recibiendo mensajes.",
+      "paymentTitle": "Agrega un método de pago en Meta",
+      "paymentBody": "Las conversaciones de WhatsApp las cobra Meta directamente a tu cuenta. Sin un método de pago en tu cuenta de WhatsApp Business no podrás enviar plantillas ni iniciar conversaciones.",
+      "paymentManager": "Abrir WhatsApp Manager",
+      "paymentHelp": "Cómo agregar el método de pago",
+      "newNumberTitle": "Número nuevo",
+      "newNumberDesc": "Un número que no está en ninguna app de WhatsApp. Se usará solo desde este CRM.",
+      "coexistenceTitle": "Mi app WhatsApp Business",
+      "coexistenceDesc": "Sigue usando la app en tu teléfono: los chats llegan aquí y lo que respondas desde el teléfono también se ve.",
+      "coexistenceNote": "Meta te pedirá escanear un código QR desde la app WhatsApp Business (versión 2.24.17 o más reciente) y si quieres compartir el historial de chats. Cuando respondas desde el teléfono, la IA deja de contestar ese chat.",
+      "pinLabel": "PIN de verificación en dos pasos (6 dígitos)",
+      "pinHelp": "Elige un PIN de 6 dígitos y guárdalo: Meta lo pide para registrar el número.",
+      "pinInvalid": "El PIN debe tener 6 dígitos.",
+      "connect": "Conectar WhatsApp",
+      "connected": "WhatsApp conectado {number}",
+      "cancelled": "Cancelaste la conexión con Meta.",
+      "metaError": "Meta devolvió un error: {message}",
+      "noSession": "Meta no confirmó qué cuenta conectaste. Inténtalo otra vez.",
+      "sdkFailed": "No se pudo cargar la ventana de Meta. Revisa si un bloqueador la impide.",
+      "manualConnected": "Este número está conectado de forma manual. Para cambiarlo usa la conexión manual de abajo.",
+      "disconnect": "Desconectar WhatsApp",
+      "disconnectConfirm": "¿Desconectar WhatsApp? Dejarás de recibir y enviar mensajes desde este CRM.",
+      "disconnected": "WhatsApp desconectado.",
+      "errors": {
+        "not_configured": "La conexión automática no está configurada en la plataforma.",
+        "invalid_input": "Faltan datos de Meta. Inténtalo otra vez.",
+        "pin_required": "Falta el PIN de 6 dígitos.",
+        "exchange_failed": "Meta no aceptó el código de conexión (vence en 5 minutos). Inténtalo otra vez.",
+        "no_phone": "La cuenta de WhatsApp Business no tiene números.",
+        "choose_phone": "La cuenta tiene varios números: conecta de nuevo y elige uno solo.",
+        "phone_taken": "Ese número ya está conectado en otra cuenta del CRM.",
+        "other_number_connected": "Esta cuenta ya tiene otro número conectado. Desconéctalo primero.",
+        "subscribe_failed": "No se pudo suscribir la app a tu cuenta de WhatsApp Business.",
+        "register_failed": "Meta no pudo registrar el número. Revisa el PIN e inténtalo otra vez.",
+        "save_failed": "No se pudo guardar la conexión.",
+        "module_disabled": "La conexión automática de WhatsApp no está activada para esta cuenta.",
+        "unknown": "Algo salió mal. Inténtalo otra vez."
       }
     }
   },

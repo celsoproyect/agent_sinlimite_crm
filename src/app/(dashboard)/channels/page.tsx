@@ -1,24 +1,79 @@
 'use client';
 
-import { Loader2, Lock, PlugZap } from 'lucide-react';
+// Canales: one tab per channel, in this order: WhatsApp, Instagram,
+// Facebook, Web (sub-tabs Widget web / Formulario web) and Telegram.
+// Tabs whose module is off are hidden. `?tab=whatsapp|instagram|facebook|
+// web|telegram` picks one, and the OAuth returns (?instagram=, ?messenger=)
+// land on their own tab.
+
+import { useEffect, useMemo, useState } from 'react';
+import { Globe, Loader2, Lock, MessageCircle, PlugZap, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { useModuleGate } from '@/hooks/use-module-gate';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { WidgetSettings } from '@/components/channels/widget-settings';
 import { LeadFormSettings } from '@/components/channels/lead-form-settings';
 import { TelegramSettings } from '@/components/channels/telegram-settings';
 import { InstagramSettings } from '@/components/channels/instagram-settings';
 import { MessengerSettings } from '@/components/channels/messenger-settings';
+import { WhatsAppEmbeddedSignup } from '@/components/channels/whatsapp-embedded-signup';
+import { WhatsAppConfig } from '@/components/settings/whatsapp-config';
 import { useAuth } from '@/hooks/use-auth';
 import { isModuleEnabled } from '@/lib/modules';
+
+type ChannelTab = 'whatsapp' | 'instagram' | 'facebook' | 'web' | 'telegram';
+type WebTab = 'widget' | 'form';
+
+function tabFromUrl(): { tab: ChannelTab | null; web: WebTab | null } {
+  if (typeof window === 'undefined') return { tab: null, web: null };
+  const p = new URLSearchParams(window.location.search);
+  if (p.has('instagram')) return { tab: 'instagram', web: null };
+  if (p.has('messenger')) return { tab: 'facebook', web: null };
+  const raw = p.get('tab');
+  if (raw === 'widget' || raw === 'form') return { tab: 'web', web: raw };
+  const tabs: ChannelTab[] = ['whatsapp', 'instagram', 'facebook', 'web', 'telegram'];
+  return { tab: tabs.includes(raw as ChannelTab) ? (raw as ChannelTab) : null, web: null };
+}
 
 export default function ChannelsPage() {
   const t = useTranslations('Channels.page');
   const { account, canEditSettings, profileLoading } = useAuth();
-  const telegramModule = isModuleEnabled(account?.enabled_modules, 'telegram');
-  const instagramModule = isModuleEnabled(account?.enabled_modules, 'instagram');
-  const messengerModule = isModuleEnabled(account?.enabled_modules, 'messenger');
+  const modules = account?.enabled_modules;
+  const telegramModule = isModuleEnabled(modules, 'telegram');
+  const instagramModule = isModuleEnabled(modules, 'instagram');
+  const messengerModule = isModuleEnabled(modules, 'messenger');
+  const embeddedSignupModule = isModuleEnabled(modules, 'whatsapp_embedded_signup');
   const { ready: moduleReady, loading: moduleGateLoading } = useModuleGate('channels');
+
+  const visible = useMemo(() => {
+    const list: ChannelTab[] = ['whatsapp'];
+    if (instagramModule) list.push('instagram');
+    if (messengerModule) list.push('facebook');
+    list.push('web');
+    if (telegramModule) list.push('telegram');
+    return list;
+  }, [instagramModule, messengerModule, telegramModule]);
+
+  const [requested, setRequested] = useState<{ tab: ChannelTab | null; web: WebTab | null }>({ tab: null, web: null });
+  const [tab, setTab] = useState<ChannelTab>('whatsapp');
+  const [webTab, setWebTab] = useState<WebTab>('widget');
+
+  useEffect(() => {
+    // Read once on mount (no useSearchParams, so no Suspense boundary needed).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRequested(tabFromUrl());
+  }, []);
+
+  useEffect(() => {
+    if (requested.tab && visible.includes(requested.tab)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTab(requested.tab);
+      if (requested.web) setWebTab(requested.web);
+    }
+  }, [requested, visible]);
+
+  const current = visible.includes(tab) ? tab : 'whatsapp';
 
   if (moduleGateLoading || !moduleReady || profileLoading) {
     return (
@@ -28,8 +83,7 @@ export default function ChannelsPage() {
     );
   }
 
-  // Channel setup (widget, forms, Telegram) is account-wide: owners and
-  // admins only.
+  // Channel setup is account-wide: owners and admins only.
   if (!canEditSettings) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-16 text-center text-muted-foreground">
@@ -40,7 +94,7 @@ export default function ChannelsPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex items-center gap-3">
         <PlugZap className="h-5 w-5 shrink-0 text-primary" />
         <div className="min-w-0">
@@ -49,25 +103,92 @@ export default function ChannelsPage() {
         </div>
       </div>
 
-      <div className="space-y-10 divide-y divide-border">
-        {instagramModule && <InstagramSettings />}
+      <Tabs value={current} onValueChange={(v) => setTab(v as ChannelTab)}>
+        <TabsList className="w-full sm:w-fit">
+          <TabsTrigger value="whatsapp" className="px-3">
+            <MessageCircle />
+            {t('tabs.whatsapp')}
+          </TabsTrigger>
+          {instagramModule && (
+            <TabsTrigger value="instagram" className="px-3">
+              {t('tabs.instagram')}
+            </TabsTrigger>
+          )}
+          {messengerModule && (
+            <TabsTrigger value="facebook" className="px-3">
+              {t('tabs.facebook')}
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="web" className="px-3">
+            <Globe />
+            {t('tabs.web')}
+          </TabsTrigger>
+          {telegramModule && (
+            <TabsTrigger value="telegram" className="px-3">
+              <Send />
+              {t('tabs.telegram')}
+            </TabsTrigger>
+          )}
+        </TabsList>
+
+        <TabsContent value="whatsapp" className="mt-4 space-y-6">
+          {embeddedSignupModule ? (
+            <>
+              <section className="max-w-2xl">
+                <WhatsAppEmbeddedSignup />
+              </section>
+              <details className="max-w-3xl rounded-lg border border-border p-4">
+                <summary className="cursor-pointer text-sm font-medium text-foreground">
+                  {t('whatsappManual')}
+                </summary>
+                <p className="mt-2 text-sm text-muted-foreground">{t('whatsappManualDesc')}</p>
+                <div className="mt-4">
+                  <WhatsAppConfig />
+                </div>
+              </details>
+            </>
+          ) : (
+            <WhatsAppConfig />
+          )}
+        </TabsContent>
+
+        {instagramModule && (
+          <TabsContent value="instagram" className="mt-4">
+            <InstagramSettings />
+          </TabsContent>
+        )}
+
         {messengerModule && (
-          <div className={instagramModule ? 'pt-8' : undefined}>
+          <TabsContent value="facebook" className="mt-4">
             <MessengerSettings />
-          </div>
+          </TabsContent>
         )}
-        <div className={instagramModule || messengerModule ? 'pt-8' : undefined}>
-          <WidgetSettings />
-        </div>
-        <div className="pt-8">
-          <LeadFormSettings />
-        </div>
+
+        <TabsContent value="web" className="mt-4">
+          <Tabs value={webTab} onValueChange={(v) => setWebTab(v as WebTab)}>
+            <TabsList variant="line">
+              <TabsTrigger value="widget" className="px-3">
+                {t('tabs.widget')}
+              </TabsTrigger>
+              <TabsTrigger value="form" className="px-3">
+                {t('tabs.form')}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="widget" className="mt-4">
+              <WidgetSettings />
+            </TabsContent>
+            <TabsContent value="form" className="mt-4">
+              <LeadFormSettings />
+            </TabsContent>
+          </Tabs>
+        </TabsContent>
+
         {telegramModule && (
-          <div className="pt-8">
+          <TabsContent value="telegram" className="mt-4">
             <TelegramSettings />
-          </div>
+          </TabsContent>
         )}
-      </div>
+      </Tabs>
     </div>
   );
 }

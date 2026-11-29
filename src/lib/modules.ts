@@ -61,6 +61,10 @@
 //   the /instagram keyword rules also answer comments on the Page's posts
 //   with one Messenger private reply (button → content after the tap) and
 //   an optional public reply per rule.
+// `whatsapp_embedded_signup` (migration 087, off by default): Canales →
+//   WhatsApp gets "Conectar WhatsApp" (Meta Embedded Signup v4, new number
+//   or Coexistence with the WhatsApp Business app). The manual connection
+//   in Configuración → WhatsApp keeps working either way.
 // ============================================================
 
 export const MODULE_KEYS = [
@@ -85,6 +89,7 @@ export const MODULE_KEYS = [
   "instagram_links",
   "messenger",
   "facebook_comments",
+  "whatsapp_embedded_signup",
   "widget_booking",
   "google_calendar",
   "web_push",
@@ -119,6 +124,7 @@ export const DEFAULT_OFF_MODULES: ReadonlySet<ModuleKey> = new Set<ModuleKey>([
   "instagram",
   "messenger",
   "facebook_comments",
+  "whatsapp_embedded_signup",
 ]);
 
 /** Missing key = enabled, except for DEFAULT_OFF_MODULES, which need an

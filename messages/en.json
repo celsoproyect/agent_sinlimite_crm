@@ -198,7 +198,8 @@
     "instagramReportsModule": "Instagram: results per post",
     "instagramLinksModule": "Instagram: campaign links & QR",
     "messengerModule": "Facebook Messenger",
-    "facebookCommentsModule": "Facebook: comment replies"
+    "facebookCommentsModule": "Facebook: comment replies",
+    "whatsappEmbeddedSignupModule": "WhatsApp: client onboarding (Embedded Signup)"
   },
   "Push": {
     "title": "Notifications on this device",
@@ -1158,8 +1159,19 @@
   "Channels": {
     "page": {
       "title": "Channels",
-      "description": "Connect external sources — a web widget, a lead-capture form, and owner notifications — to this CRM.",
-      "adminOnly": "Only account owners and admins can set up channels."
+      "description": "Connect your channels to this CRM, each one in its own tab.",
+      "adminOnly": "Only account owners and admins can set up channels.",
+      "tabs": {
+        "whatsapp": "WhatsApp",
+        "instagram": "Instagram",
+        "facebook": "Facebook",
+        "web": "Web",
+        "telegram": "Telegram",
+        "widget": "Web widget",
+        "form": "Connect web form"
+      },
+      "whatsappManual": "Manual connection (advanced)",
+      "whatsappManualDesc": "Paste the phone number id, the WhatsApp Business account id and a permanent token. Use it only if Support asks you to."
     },
     "widget": {
       "title": "Web widget",
@@ -1370,6 +1382,67 @@
         "in_use": "That Page is already connected to another CRM account.",
         "no_pages": "We couldn't find Facebook Pages you can manage. Check that you gave access to the Page when connecting.",
         "no_messaging": "Your role on that Page can't reply to messages."
+      }
+    },
+    "whatsappEs": {
+      "title": "Connect WhatsApp",
+      "description": "Connect your WhatsApp Business number through Meta's official window. No tokens or ids to copy.",
+      "loadFailed": "Couldn't load the WhatsApp status.",
+      "retry": "Retry",
+      "migrationPending": "Migration 087 is not applied yet: the connection works, but the mode and the session log are not saved.",
+      "notConfigured": "Automatic connection is not configured on the platform yet (META_WA_ES_CONFIG_ID). Ask the administrator to enable it.",
+      "statusConnected": "WhatsApp connected",
+      "statusDisconnected": "WhatsApp disconnected",
+      "numberId": "Number {id}",
+      "mode": {
+        "manual": "manual connection",
+        "embedded": "automatic connection",
+        "direct": "platform number"
+      },
+      "coexistenceBadge": "also on the WhatsApp Business app",
+      "history": {
+        "importing": "Importing the chat history from the app (this can take a few minutes)…",
+        "done": "Chat history imported.",
+        "declined": "The chat history was not shared: you will only see new messages."
+      },
+      "registrationError": "Meta couldn't register the number: {message}",
+      "offboarded": "Meta reported that this WhatsApp account was unlinked. Connect it again to keep receiving messages.",
+      "paymentTitle": "Add a payment method in Meta",
+      "paymentBody": "Meta bills WhatsApp conversations directly to your account. Without a payment method on your WhatsApp Business account you can't send templates or start conversations.",
+      "paymentManager": "Open WhatsApp Manager",
+      "paymentHelp": "How to add the payment method",
+      "newNumberTitle": "New number",
+      "newNumberDesc": "A number that is not on any WhatsApp app. It will be used only from this CRM.",
+      "coexistenceTitle": "My WhatsApp Business app",
+      "coexistenceDesc": "Keep using the app on your phone: chats arrive here, and what you answer from the phone shows up too.",
+      "coexistenceNote": "Meta will ask you to scan a QR code from the WhatsApp Business app (version 2.24.17 or later) and whether to share your chat history. When you answer from the phone, the AI stops replying in that chat.",
+      "pinLabel": "Two-step verification PIN (6 digits)",
+      "pinHelp": "Choose a 6-digit PIN and keep it: Meta needs it to register the number.",
+      "pinInvalid": "The PIN must have 6 digits.",
+      "connect": "Connect WhatsApp",
+      "connected": "WhatsApp connected {number}",
+      "cancelled": "You cancelled the connection with Meta.",
+      "metaError": "Meta returned an error: {message}",
+      "noSession": "Meta didn't confirm which account you connected. Try again.",
+      "sdkFailed": "Couldn't load Meta's window. Check whether a blocker is stopping it.",
+      "manualConnected": "This number is connected manually. To change it, use the manual connection below.",
+      "disconnect": "Disconnect WhatsApp",
+      "disconnectConfirm": "Disconnect WhatsApp? You will stop receiving and sending messages from this CRM.",
+      "disconnected": "WhatsApp disconnected.",
+      "errors": {
+        "not_configured": "Automatic connection is not configured on the platform.",
+        "invalid_input": "Meta data is missing. Try again.",
+        "pin_required": "The 6-digit PIN is missing.",
+        "exchange_failed": "Meta didn't accept the connection code (it expires in 5 minutes). Try again.",
+        "no_phone": "The WhatsApp Business account has no numbers.",
+        "choose_phone": "The account has several numbers: connect again and pick only one.",
+        "phone_taken": "That number is already connected to another CRM account.",
+        "other_number_connected": "This account already has another number connected. Disconnect it first.",
+        "subscribe_failed": "Couldn't subscribe the app to your WhatsApp Business account.",
+        "register_failed": "Meta couldn't register the number. Check the PIN and try again.",
+        "save_failed": "Couldn't save the connection.",
+        "module_disabled": "Automatic WhatsApp connection is not enabled for this account.",
+        "unknown": "Something went wrong. Try again."
       }
     }
   },

@@ -1,6 +1,6 @@
 // In-memory stand-in for the slice of PostgREST the comment engines use
-// (insert/select/update with eq, neq, in, gte, is, or, order, limit,
-// single/maybeSingle). Only for tests: it never touches the network.
+// (insert/upsert/select/update with eq, neq, in, gte, is, like, or, order,
+// limit, single/maybeSingle). Only for tests: it never touches the network.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -53,7 +53,8 @@ export function createFakeDb(seed: Record<string, Row[]> = {}): FakeDb {
 
   function from(table: string) {
     const filters: Filter[] = []
-    let op: 'select' | 'insert' | 'update' | 'delete' = 'select'
+    let op: 'select' | 'insert' | 'upsert' | 'update' | 'delete' = 'select'
+    let upsertOpts: { onConflict?: string; ignoreDuplicates?: boolean } = {}
     let payload: Row | Row[] | null = null
     let returning = false
     let limitN: number | null = null
@@ -67,6 +68,27 @@ export function createFakeDb(seed: Record<string, Row[]> = {}): FakeDb {
     }
 
     function run(): { data: Row[] | null; error: { code: string; message: string } | null } {
+      if (op === 'upsert') {
+        const list = Array.isArray(payload) ? payload : [payload as Row]
+        const err = missing(list.flatMap((r) => Object.keys(r)))
+        if (err) return { data: null, error: err }
+        const keys = (upsertOpts.onConflict ?? 'id').split(',').map((c) => c.trim())
+        const out: Row[] = []
+        for (const r of list) {
+          const hit = rows().find((x) => keys.every((c) => x[c] === r[c]))
+          if (hit) {
+            if (!upsertOpts.ignoreDuplicates) {
+              Object.assign(hit, r)
+              out.push(hit)
+            }
+            continue
+          }
+          const row: Row = { id: `${table}-${++seq}`, created_at: new Date().toISOString(), ...r }
+          rows().push(row)
+          out.push(row)
+        }
+        return { data: out, error: null }
+      }
       if (op === 'insert') {
         const list = Array.isArray(payload) ? payload : [payload as Row]
         const err = missing(list.flatMap((r) => Object.keys(r)))
@@ -117,6 +139,12 @@ export function createFakeDb(seed: Record<string, Row[]> = {}): FakeDb {
         payload = p
         return b
       },
+      upsert: (p: Row | Row[], o: { onConflict?: string; ignoreDuplicates?: boolean } = {}) => {
+        op = 'upsert'
+        payload = p
+        upsertOpts = o
+        return b
+      },
       update: (p: Row) => {
         op = 'update'
         payload = p
@@ -131,6 +159,12 @@ export function createFakeDb(seed: Record<string, Row[]> = {}): FakeDb {
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), b),
       gte: (c: string, v: string) => (filters.push((r) => String(r[c]) >= v), b),
       lte: (c: string, v: string) => (filters.push((r) => String(r[c]) <= v), b),
+      like: (c: string, pattern: string) => {
+        const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const re = new RegExp('^' + pattern.split('%').map(escape).join('.*') + '$')
+        filters.push((r) => typeof r[c] === 'string' && re.test(r[c] as string))
+        return b
+      },
       is: (c: string, v: null) => (filters.push((r) => (r[c] ?? null) === v), b),
       contains: (c: string, v: unknown[]) =>
         (filters.push((r) => Array.isArray(r[c]) && v.every((x) => (r[c] as unknown[]).includes(x))), b),

@@ -21,6 +21,18 @@ import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
+import {
+  handleAccountUpdate,
+  handleHistory,
+  handleMessageEcho,
+  handleStateSync,
+  isCoexistenceField,
+  type AccountUpdateValue,
+  type CoexMessage,
+  type HistoryChunk,
+  type ParsedContent,
+  type StateSyncItem,
+} from '@/lib/whatsapp/coexistence'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -275,6 +287,20 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
         continue
       }
 
+      // WABA lifecycle (the client removed us, the account was
+      // offboarded or reconnected).
+      if (change.field === 'account_update') {
+        await handleAccountUpdate(supabaseAdmin(), entry.id, change.value as unknown as AccountUpdateValue)
+        continue
+      }
+
+      // Coexistence numbers (also on the WhatsApp Business app): replies
+      // typed on the phone, the app's contacts and the chat history.
+      if (isCoexistenceField(change.field)) {
+        await processCoexistenceChange(change.field, change.value as unknown as CoexistenceValue)
+        continue
+      }
+
       const value = change.value
 
       // Handle status updates
@@ -350,6 +376,58 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
         )
       }
     }
+  }
+}
+
+interface CoexistenceValue {
+  metadata?: { display_phone_number?: string; phone_number_id?: string }
+  message_echoes?: CoexMessage[]
+  state_sync?: StateSyncItem[]
+  history?: HistoryChunk[]
+}
+
+async function processCoexistenceChange(field: string, value: CoexistenceValue) {
+  const phoneNumberId = value?.metadata?.phone_number_id
+  if (!phoneNumberId) return
+  const { data: rows, error } = await supabaseAdmin()
+    .from('whatsapp_config')
+    .select('*')
+    .eq('phone_number_id', phoneNumberId)
+  if (error || !rows || rows.length !== 1) {
+    if (error) console.error('[webhook] coexistence config lookup failed:', error.code)
+    return
+  }
+  const config = rows[0]
+  const coexConfig = {
+    account_id: config.account_id as string,
+    user_id: config.user_id as string,
+    phone_number_id: phoneNumberId,
+  }
+
+  if (field === 'smb_message_echoes') {
+    const token = whatsappAccessToken(config)
+    const mirror = config.mirror_inbound_media !== false ? { accountId: coexConfig.account_id } : null
+    const parseContent = async (m: CoexMessage): Promise<ParsedContent | null> => {
+      const parsed = await parseMessageContent(m as unknown as WhatsAppMessage, token, mirror)
+      if (!parsed.mediaUrl && !parsed.contentText) return null
+      const contentType = ['image', 'video', 'audio', 'document'].includes(m.type)
+        ? m.type
+        : m.type === 'sticker'
+          ? 'image'
+          : 'text'
+      return { contentType, contentText: parsed.contentText, mediaUrl: parsed.mediaUrl, mediaType: parsed.mediaType }
+    }
+    for (const echo of value.message_echoes ?? []) {
+      await handleMessageEcho(supabaseAdmin(), coexConfig, echo, { parseContent })
+    }
+    return
+  }
+  if (field === 'smb_app_state_sync') {
+    await handleStateSync(supabaseAdmin(), coexConfig, value.state_sync ?? [])
+    return
+  }
+  if (field === 'history') {
+    await handleHistory(supabaseAdmin(), coexConfig, value.metadata?.display_phone_number ?? '', value.history ?? [])
   }
 }
 

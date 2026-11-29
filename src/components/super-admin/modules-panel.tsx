@@ -85,6 +85,7 @@ export const MODULE_META: Record<ModuleKey, { icon: LucideIcon; labelKey: string
   instagram_links: { icon: QrCode, labelKey: "instagramLinksModule" },
   messenger: { icon: MessagesSquare, labelKey: "messengerModule" },
   facebook_comments: { icon: MessageCircle, labelKey: "facebookCommentsModule" },
+  whatsapp_embedded_signup: { icon: MessageCircle, labelKey: "whatsappEmbeddedSignupModule" },
   widget_booking: { icon: Globe, labelKey: "widgetBookingModule" },
   google_calendar: { icon: CalendarCheck2, labelKey: "googleCalendarModule" },
   web_push: { icon: BellRing, labelKey: "webPushModule" },

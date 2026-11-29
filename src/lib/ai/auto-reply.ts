@@ -39,6 +39,7 @@ import { productCardCaption } from './whatsapp-format'
 import { conversationOfferPrompt } from '@/lib/instagram/offers'
 import { linkPromptForConversation } from '@/lib/instagram/links'
 import { MESSENGER_PLACEHOLDER_NAME } from '@/lib/messenger/placeholder'
+import { humanTookOver } from './human-takeover'
 
 // Pending reply-delay timers, keyed by conversation. In-process only —
 // doesn't survive a restart and doesn't coordinate across replicas, which
@@ -463,6 +464,14 @@ export async function dispatchInboundToAiReply(
       model: config.model,
       usage,
     })
+
+    // A person may have taken the thread while the model was thinking:
+    // the owner answered from the WhatsApp Business app (Coexistence
+    // echo), from the Instagram app, or a teammate assigned/paused it in
+    // the inbox. Never send on top of them.
+    if (await humanTookOver(db, conversationId)) {
+      return
+    }
 
     if (handoff || !text) {
       // The model can't (or shouldn't) answer — stop auto-replying on
