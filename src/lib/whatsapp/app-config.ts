@@ -29,7 +29,7 @@ function clean(v: string | undefined): string | undefined {
 }
 
 /** WHATSAPP_USE_LEGACY_APP: anything but false/0/off/no = true (the default). */
-export function useLegacyWhatsAppApp(env: Env = process.env): boolean {
+export function legacyWhatsAppAppEnabled(env: Env = process.env): boolean {
   const raw = clean(env.WHATSAPP_USE_LEGACY_APP)?.toLowerCase()
   if (!raw) return true
   return !['false', '0', 'off', 'no'].includes(raw)
@@ -37,7 +37,7 @@ export function useLegacyWhatsAppApp(env: Env = process.env): boolean {
 
 /** The app id WhatsApp calls run under (template header uploads, Embedded Signup). */
 export function whatsappAppId(env: Env = process.env): string | undefined {
-  return clean(env.META_APP_ID) ?? (useLegacyWhatsAppApp(env) ? clean(env.WHATSAPP_LEGACY_APP_ID) : undefined)
+  return clean(env.META_APP_ID) ?? (legacyWhatsAppAppEnabled(env) ? clean(env.WHATSAPP_LEGACY_APP_ID) : undefined)
 }
 
 /** The app secret used to exchange Embedded Signup codes (the platform's app only). */
@@ -54,7 +54,7 @@ export function whatsappWebhookSecrets(env: Env = process.env): string[] {
   const out: string[] = []
   const main = clean(env.META_APP_SECRET)
   if (main) out.push(main)
-  const legacy = useLegacyWhatsAppApp(env) ? clean(env.WHATSAPP_LEGACY_APP_SECRET) : undefined
+  const legacy = legacyWhatsAppAppEnabled(env) ? clean(env.WHATSAPP_LEGACY_APP_SECRET) : undefined
   if (legacy && legacy !== main) out.push(legacy)
   return out
 }

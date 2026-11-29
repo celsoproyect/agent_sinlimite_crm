@@ -8,7 +8,7 @@ vi.mock('@/lib/whatsapp/encryption', () => ({
 import {
   directConnection,
   isDirectNumber,
-  useLegacyWhatsAppApp,
+  legacyWhatsAppAppEnabled,
   whatsappAccessToken,
   whatsappAppId,
   whatsappAppVerifyToken,
@@ -21,10 +21,10 @@ const sign = (body: string, secret: string) =>
 
 describe('WHATSAPP_USE_LEGACY_APP', () => {
   it('defaults to true and accepts the usual false spellings', () => {
-    expect(useLegacyWhatsAppApp({})).toBe(true)
-    expect(useLegacyWhatsAppApp({ WHATSAPP_USE_LEGACY_APP: 'true' })).toBe(true)
+    expect(legacyWhatsAppAppEnabled({})).toBe(true)
+    expect(legacyWhatsAppAppEnabled({ WHATSAPP_USE_LEGACY_APP: 'true' })).toBe(true)
     for (const v of ['false', 'FALSE', '0', 'off', 'no']) {
-      expect(useLegacyWhatsAppApp({ WHATSAPP_USE_LEGACY_APP: v })).toBe(false)
+      expect(legacyWhatsAppAppEnabled({ WHATSAPP_USE_LEGACY_APP: v })).toBe(false)
     }
   })
 
