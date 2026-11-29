@@ -6,6 +6,7 @@ import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
 import { fetchInstagramUser } from './api'
 import type { InstagramConnection } from './connection'
 import type { InstagramSource } from './webhook'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // The Instagram customer as a CRM contact + conversation (channel
 // 'instagram'), shared by DMs (inbound.ts) and comments (comments.ts).
@@ -31,7 +32,7 @@ export async function findOrCreateContact(
       .eq('account_id', conn.accountId)
       .eq('instagram_id', igsid)
       .maybeSingle()
-    if (error) console.error('[instagram] contact lookup failed:', error)
+    if (error) console.error('[instagram] contact lookup failed:', safeErrorSummary(error))
     return (data as ContactRow | null) ?? null
   }
 
@@ -71,7 +72,7 @@ export async function findOrCreateContact(
       const raced = await find()
       if (raced) return { contact: raced, created: false }
     }
-    console.error('[instagram] creating the contact failed:', error)
+    console.error('[instagram] creating the contact failed:', safeErrorSummary(error))
     return null
   }
   return { contact: data as ContactRow, created: true }
@@ -104,7 +105,7 @@ export async function findOrCreateConversation(
       const raced = await find()
       if (raced) return { conversation: raced, created: false }
     }
-    console.error('[instagram] creating the conversation failed:', error)
+    console.error('[instagram] creating the conversation failed:', safeErrorSummary(error))
     return null
   }
   return { conversation: data, created: true }
@@ -136,5 +137,5 @@ export async function mirrorUrl(accountId: string, key: string, url: string, tim
 export async function saveSource(db: SupabaseClient, conversationId: string, source: InstagramSource | null): Promise<void> {
   if (!source) return
   const { error } = await db.from('conversations').update({ source }).eq('id', conversationId)
-  if (error && error.code !== '42703') console.error('[instagram] saving the source failed:', error)
+  if (error && error.code !== '42703') console.error('[instagram] saving the source failed:', safeErrorSummary(error))
 }

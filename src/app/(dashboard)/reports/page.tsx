@@ -25,9 +25,13 @@ export default function ReportsPage() {
   const { ready, loading: gateLoading } = useModuleGate("reports");
   const { account } = useAuth();
   const aiMessagesModule = isModuleEnabled(account?.enabled_modules, "ai_messages");
-  const channels: ReportChannel[] = isModuleEnabled(account?.enabled_modules, "instagram")
-    ? ["all", "whatsapp", "instagram", "web"]
-    : ["all", "whatsapp", "web"];
+  const channels: ReportChannel[] = [
+    "all",
+    "whatsapp",
+    ...(isModuleEnabled(account?.enabled_modules, "instagram") ? (["instagram"] as const) : []),
+    ...(isModuleEnabled(account?.enabled_modules, "messenger") ? (["messenger"] as const) : []),
+    "web",
+  ];
 
   const [preset, setPreset] = useState<ReportPreset | "custom">("week");
   const [range, setRange] = useState<DayRange>(() => presetRange("week"));

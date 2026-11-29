@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { refreshInstagramToken } from './api'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // The Instagram account an account connected (migration 078). Read only
 // with the service role: the table has RLS on and no policies.
@@ -53,7 +54,7 @@ function toConnection(row: ConnectionRow): InstagramConnection | null {
       connectedBy: row.connected_by,
     }
   } catch (err) {
-    console.error('[instagram] could not decrypt the access token:', err)
+    console.error('[instagram] could not decrypt the access token:', safeErrorSummary(err))
     return null
   }
 }
@@ -64,7 +65,7 @@ export async function loadInstagramConnection(
 ): Promise<InstagramConnection | null> {
   const { data, error } = await db.from('instagram_connections').select(COLUMNS).eq('account_id', accountId).maybeSingle()
   if (error) {
-    if (!isMissingTable(error)) console.error('[instagram] loading the connection failed:', error)
+    if (!isMissingTable(error)) console.error('[instagram] loading the connection failed:', safeErrorSummary(error))
     return null
   }
   return data ? toConnection(data as ConnectionRow) : null
@@ -77,7 +78,7 @@ export async function findInstagramConnectionByIgUser(
 ): Promise<InstagramConnection | null> {
   const { data, error } = await db.from('instagram_connections').select(COLUMNS).eq('ig_user_id', igUserId).maybeSingle()
   if (error) {
-    if (!isMissingTable(error)) console.error('[instagram] connection lookup failed:', error)
+    if (!isMissingTable(error)) console.error('[instagram] connection lookup failed:', safeErrorSummary(error))
     return null
   }
   return data ? toConnection(data as ConnectionRow) : null
@@ -98,7 +99,7 @@ export async function refreshExpiringInstagramTokens(db: SupabaseClient, now: Da
     .select(COLUMNS)
     .lt('token_expires_at', new Date(now.getTime() + REFRESH_WINDOW_MS).toISOString())
   if (error) {
-    if (!isMissingTable(error)) console.error('[instagram] token refresh query failed:', error)
+    if (!isMissingTable(error)) console.error('[instagram] token refresh query failed:', safeErrorSummary(error))
     return 0
   }
   let refreshed = 0
@@ -121,7 +122,7 @@ export async function refreshExpiringInstagramTokens(db: SupabaseClient, now: Da
       if (upErr) throw upErr
       refreshed++
     } catch (err) {
-      console.error(`[instagram] token refresh failed for account ${row.account_id}:`, err)
+      console.error(`[instagram] token refresh failed for account ${row.account_id}:`, safeErrorSummary(err))
     }
   }
   return refreshed

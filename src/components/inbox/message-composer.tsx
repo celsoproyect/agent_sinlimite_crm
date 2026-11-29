@@ -115,6 +115,8 @@ interface MessageComposerProps {
   /** False on channels without WhatsApp templates (Instagram): the
    *  template buttons are hidden and the closed-window hint changes. */
   templatesAvailable?: boolean;
+  /** Hint when the reply window closed on a channel without templates. */
+  windowHintKey?: "instagramWindowHint" | "messengerWindowHint";
   onSend: (text: string, replyToId?: string) => void;
   /** Called on every keystroke; the caller throttles. */
   onTyping?: () => void;
@@ -140,6 +142,7 @@ export function MessageComposer({
   conversationId,
   sessionExpired,
   templatesAvailable = true,
+  windowHintKey = "instagramWindowHint",
   onSend,
   onTyping,
   onSendMedia,
@@ -559,7 +562,7 @@ export function MessageComposer({
       {sessionExpired && (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-500/10 px-3 py-2">
           <p className="min-w-0 text-xs text-amber-400">
-            {templatesAvailable ? t("sessionExpiredHint") : t("instagramWindowHint")}
+            {templatesAvailable ? t("sessionExpiredHint") : t(windowHintKey)}
           </p>
           {templatesAvailable && (
             <Button

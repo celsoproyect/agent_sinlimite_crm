@@ -20,6 +20,7 @@
 
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { messengerConnectedPage, purgeMessengerData } from '@/lib/messenger/data-deletion'
 
 export const DISCONNECT_PURGE_DAYS = 30
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -72,13 +73,13 @@ export function instagramSigningSecrets(): string[] {
   return [process.env.INSTAGRAM_APP_SECRET, process.env.META_APP_SECRET].filter((s): s is string => !!s)
 }
 
-/** Short code people can read out ("IGD-7F3K9QX2M4"). */
-export function newConfirmationCode(): string {
+/** Short code people can read out ("IGD-7F3K9QX2M4"; Messenger's start with FBD-). */
+export function newConfirmationCode(prefix: 'IGD' | 'FBD' = 'IGD'): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   const bytes = randomBytes(10)
   let out = ''
   for (const b of bytes) out += alphabet[b % alphabet.length]
-  return `IGD-${out}`
+  return `${prefix}-${out}`
 }
 
 /** `chat-media` object path of a public Supabase Storage URL, else null. */
@@ -108,14 +109,14 @@ export async function findConnectionForMetaUser(db: SupabaseClient, userId: stri
     .eq('app_user_id', userId)
     .maybeSingle()
   if (byApp.data) return { accountId: byApp.data.account_id as string, igUserId: byApp.data.ig_user_id as string }
-  if (byApp.error && !isMissingSchema(byApp.error)) console.error('[instagram] deletion lookup failed:', byApp.error)
+  if (byApp.error && !isMissingSchema(byApp.error)) console.error('[instagram] deletion lookup failed:', byApp.error.message)
   const byIg = await db
     .from('instagram_connections')
     .select('account_id, ig_user_id')
     .eq('ig_user_id', userId)
     .maybeSingle()
   if (byIg.data) return { accountId: byIg.data.account_id as string, igUserId: byIg.data.ig_user_id as string }
-  if (byIg.error && !isMissingSchema(byIg.error)) console.error('[instagram] deletion lookup failed:', byIg.error)
+  if (byIg.error && !isMissingSchema(byIg.error)) console.error('[instagram] deletion lookup failed:', byIg.error.message)
   return null
 }
 
@@ -132,8 +133,12 @@ async function previousAccountForMetaUser(db: SupabaseClient, userId: string): P
   return (data?.account_id as string | undefined) ?? null
 }
 
+export type DeletionPlatform = 'instagram' | 'messenger'
+
 export interface DeletionRecord {
   confirmationCode: string
+  /** Missing = instagram (rows before Messenger existed). */
+  platform?: DeletionPlatform
   status: DeletionStatus
   reason: DeletionReason
   createdAt: string
@@ -154,7 +159,7 @@ export async function fileInstagramDeletion(
   const now = opts.now ?? new Date()
   if (opts.accountId) {
     const { error } = await db.from('instagram_connections').delete().eq('account_id', opts.accountId)
-    if (error && !isMissingSchema(error)) console.error('[instagram] deleting the token failed:', error)
+    if (error && !isMissingSchema(error)) console.error('[instagram] deleting the token failed:', error.message)
   }
   const immediate = opts.reason === 'deletion_request'
   const code = newConfirmationCode()
@@ -174,7 +179,7 @@ export async function fileInstagramDeletion(
       console.warn('[instagram] meta_data_deletions missing (migration 084); deletion not queued')
       return null
     }
-    console.error('[instagram] filing the deletion failed:', error)
+    console.error('[instagram] filing the deletion failed:', error.message)
     return null
   }
   return code
@@ -210,18 +215,19 @@ export async function cancelScheduledInstagramPurge(db: SupabaseClient, accountI
     .eq('platform_user_id', igUserId)
     .in('reason', ['deauthorized', 'disconnected'])
     .eq('status', 'scheduled')
-  if (error && !isMissingSchema(error)) console.error('[instagram] cancelling the purge failed:', error)
+  if (error && !isMissingSchema(error)) console.error('[instagram] cancelling the purge failed:', error.message)
 }
 
 export async function loadDeletionStatus(db: SupabaseClient, code: string): Promise<DeletionRecord | null> {
   const { data, error } = await db
     .from('meta_data_deletions')
-    .select('confirmation_code, status, reason, created_at, purge_after, completed_at')
+    .select('confirmation_code, platform, status, reason, created_at, purge_after, completed_at')
     .eq('confirmation_code', code)
     .maybeSingle()
   if (error || !data) return null
   return {
     confirmationCode: data.confirmation_code as string,
+    platform: data.platform === 'messenger' ? 'messenger' : 'instagram',
     status: data.status as DeletionStatus,
     reason: data.reason as DeletionReason,
     createdAt: data.created_at as string,
@@ -270,7 +276,7 @@ export async function purgeInstagramData(db: SupabaseClient, accountId: string):
     const paths = [...new Set((media ?? []).map((m) => storagePathFromPublicUrl(m.media_url as string)).filter((p): p is string => !!p))]
     for (let i = 0; i < paths.length; i += 100) {
       const { error: rmErr } = await db.storage.from('chat-media').remove(paths.slice(i, i + 100))
-      if (rmErr) console.error('[instagram] deleting files failed:', rmErr)
+      if (rmErr) console.error('[instagram] deleting files failed:', rmErr.message)
       else counts.files += paths.slice(i, i + 100).length
     }
 
@@ -335,39 +341,46 @@ export async function purgeInstagramData(db: SupabaseClient, accountId: string):
 export async function purgeDueInstagramDeletions(db: SupabaseClient, now: Date = new Date()): Promise<number> {
   const { data, error } = await db
     .from('meta_data_deletions')
-    .select('id, account_id, platform_user_id, reason')
+    .select('id, account_id, platform, platform_user_id, reason')
     .eq('status', 'scheduled')
     .lte('purge_after', now.toISOString())
     .limit(20)
   if (error) {
-    if (!isMissingSchema(error)) console.error('[instagram] due deletions query failed:', error)
+    if (!isMissingSchema(error)) console.error('[instagram] due deletions query failed:', error.message)
     return 0
   }
   let done = 0
   for (const row of data ?? []) {
     const accountId = row.account_id as string | null
-    // Connected again to the same Instagram account: the history stays.
-    // A deletion request is never undone by reconnecting.
+    const messenger = row.platform === 'messenger'
+    // Connected again to the same Instagram account (or Facebook Page):
+    // the history stays. A deletion request is never undone by reconnecting.
     if (accountId && row.reason !== 'deletion_request') {
-      const { data: conn } = await db
-        .from('instagram_connections')
-        .select('ig_user_id')
-        .eq('account_id', accountId)
-        .maybeSingle()
-      if (conn?.ig_user_id && conn.ig_user_id === row.platform_user_id) {
+      let current: string | null = null
+      if (messenger) {
+        current = await messengerConnectedPage(db, accountId)
+      } else {
+        const { data: conn } = await db
+          .from('instagram_connections')
+          .select('ig_user_id')
+          .eq('account_id', accountId)
+          .maybeSingle()
+        current = (conn?.ig_user_id as string | undefined) ?? null
+      }
+      if (current && current === row.platform_user_id) {
         await db.from('meta_data_deletions').update({ status: 'cancelled', details: { note: 'reconnected' } }).eq('id', row.id)
         continue
       }
     }
     try {
-      const counts = accountId ? await purgeInstagramData(db, accountId) : null
+      const counts = accountId ? await (messenger ? purgeMessengerData(db, accountId) : purgeInstagramData(db, accountId)) : null
       await db
         .from('meta_data_deletions')
         .update({ status: 'completed', completed_at: new Date().toISOString(), details: counts ?? { note: 'no_data' } })
         .eq('id', row.id)
       done++
     } catch (err) {
-      console.error(`[instagram] purge failed for account ${accountId}:`, err)
+      console.error(`[${messenger ? 'messenger' : 'instagram'}] purge failed for account ${accountId}:`, err instanceof Error ? err.message : err)
       await db
         .from('meta_data_deletions')
         .update({ details: { error: err instanceof Error ? err.message : String(err), at: new Date().toISOString() } })
@@ -392,6 +405,7 @@ function formatDate(iso: string, locale: 'es' | 'en'): string {
 export function deletionStatusHtml(record: DeletionRecord | null, code: string | null, opts: { owner: string; site: string }): string {
   const parts = (locale: 'es' | 'en') => {
     const es = locale === 'es'
+    const source = record?.platform === 'messenger' ? 'Facebook Messenger' : 'Instagram'
     if (!record) {
       return code
         ? es ? `No encontramos ninguna solicitud con el código <b>${escapeHtml(code)}</b>.` : `We found no request with the code <b>${escapeHtml(code)}</b>.`
@@ -404,12 +418,12 @@ export function deletionStatusHtml(record: DeletionRecord | null, code: string |
     ]
     if (record.status === 'completed') {
       lines.push(es
-        ? `<b>Completada</b> el ${formatDate(record.completedAt ?? record.createdAt, locale)}: eliminamos los datos recibidos de Instagram.`
-        : `<b>Completed</b> on ${formatDate(record.completedAt ?? record.createdAt, locale)}: the data received from Instagram was deleted.`)
+        ? `<b>Completada</b> el ${formatDate(record.completedAt ?? record.createdAt, locale)}: eliminamos los datos recibidos de ${source}.`
+        : `<b>Completed</b> on ${formatDate(record.completedAt ?? record.createdAt, locale)}: the data received from ${source} was deleted.`)
     } else if (record.status === 'cancelled') {
       lines.push(es
-        ? '<b>Sin efecto</b>: la cuenta de Instagram se volvió a conectar o la reemplazó una solicitud de eliminación.'
-        : '<b>Closed</b>: the Instagram account was connected again or a deletion request replaced it.')
+        ? `<b>Sin efecto</b>: la cuenta de ${source} se volvió a conectar o la reemplazó una solicitud de eliminación.`
+        : `<b>Closed</b>: the ${source} account was connected again or a deletion request replaced it.`)
     } else {
       lines.push(es
         ? `<b>En proceso</b>. El token de acceso ya fue eliminado; el resto se elimina a más tardar el ${formatDate(record.purgeAfter, locale)}.`

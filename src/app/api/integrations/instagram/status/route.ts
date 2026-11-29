@@ -3,8 +3,9 @@ import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { accountModuleEnabled } from '@/lib/modules-server'
 import { appBaseUrl } from '@/lib/google-calendar/oauth'
-import { instagramConfigured, instagramRedirectUri } from '@/lib/instagram/api'
+import { INSTAGRAM_SCOPES, instagramConfigured, instagramRedirectUri } from '@/lib/instagram/api'
 import { isMissingTable } from '@/lib/instagram/connection'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // Connection state for Canales → Instagram. Never returns the token.
 export async function GET() {
@@ -19,7 +20,7 @@ export async function GET() {
       .eq('account_id', accountId)
       .maybeSingle()
     const migrationPending = isMissingTable(error)
-    if (error && !migrationPending) console.error('[instagram] status lookup failed:', error)
+    if (error && !migrationPending) console.error('[instagram] status lookup failed:', safeErrorSummary(error))
     return NextResponse.json({
       configured: instagramConfigured(),
       migrationPending,
@@ -30,6 +31,7 @@ export async function GET() {
       aiEnabled: data?.ai_enabled ?? true,
       tokenExpiresAt: data?.token_expires_at ?? null,
       connectedAt: data?.created_at ?? null,
+      permissions: INSTAGRAM_SCOPES,
       redirectUri: instagramRedirectUri(),
       webhookUrl: `${appBaseUrl()}/api/instagram/webhook`,
     })

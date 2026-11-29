@@ -12,6 +12,7 @@ import {
 } from '@/lib/instagram/api'
 import { isMissingTable } from '@/lib/instagram/connection'
 import { cancelScheduledInstagramPurge } from '@/lib/instagram/data-deletion'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // Instagram redirects here after consent: code → long-lived token, the
 // professional account's profile, webhook subscription, then the
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
     token = await exchangeInstagramCode(code)
     profile = await fetchInstagramMe(token.accessToken)
   } catch (err) {
-    console.error('[instagram] connecting failed:', err)
+    console.error('[instagram] connecting failed:', safeErrorSummary(err))
     return back('error')
   }
 
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
   } catch (err) {
     // Not fatal: sending still works and the owner can reconnect. Logged
     // so a missing webhook is explainable.
-    console.error('[instagram] webhook subscription failed:', err)
+    console.error('[instagram] webhook subscription failed:', safeErrorSummary(err))
   }
 
   const now = new Date()
@@ -85,7 +86,7 @@ export async function GET(request: Request) {
     ;({ data, error } = await save())
   }
   if (error || !data?.length) {
-    console.error('[instagram] saving the connection failed:', error)
+    console.error('[instagram] saving the connection failed:', safeErrorSummary(error))
     return back(isMissingTable(error) ? 'migration' : 'error')
   }
   // Reconnecting the same account keeps its history (no purge).

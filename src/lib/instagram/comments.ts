@@ -32,6 +32,7 @@ import {
 } from './keywords'
 import { instagramEngineSendChoices, instagramEngineSendMedia, instagramEngineSendText, rememberSentMid } from './send'
 import type { InstagramComment } from './webhook'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // ============================================================
 // Instagram comments (phase 2, migration 079, feature module
@@ -117,7 +118,7 @@ export async function loadKeywordRules(db: SupabaseClient, accountId: string): P
   // `*` so the rules keep working before migration 080 adds its columns.
   const { data, error } = await db.from('instagram_keyword_rules').select('*').eq('account_id', accountId)
   if (error) {
-    if (!isMissingTable(error)) console.error('[instagram] loading keyword rules failed:', error)
+    if (!isMissingTable(error)) console.error('[instagram] loading keyword rules failed:', safeErrorSummary(error))
     return []
   }
   return ((data ?? []) as Record<string, unknown>[]).map(normalizeRule)
@@ -132,7 +133,7 @@ async function updateComment(db: SupabaseClient, id: string, patch: Record<strin
     const older = Object.fromEntries(Object.entries(patch).filter(([k]) => !LOG_082_COLUMNS.includes(k)))
     ;({ error } = await write(older))
   }
-  if (error) console.error('[instagram] updating the comment log failed:', error)
+  if (error) console.error('[instagram] updating the comment log failed:', safeErrorSummary(error))
 }
 
 /**
@@ -169,7 +170,7 @@ export async function processInstagramComments(
     try {
       await processComment(db, conn, comment, { settings, aiOn, offersOn })
     } catch (err) {
-      console.error('[instagram] comment failed:', comment.commentId, err)
+      console.error('[instagram] comment failed:', comment.commentId, safeErrorSummary(err))
     }
   }
 }
@@ -326,7 +327,7 @@ async function answerWithAi(
   }
   if (action.notify) {
     await notifyTeamOfComment(db, conn.accountId, comment, verdict, post).catch((err) =>
-      console.error('[instagram] comment alert failed:', err),
+      console.error('[instagram] comment alert failed:', safeErrorSummary(err)),
     )
     didSomething = true
   }
@@ -547,7 +548,7 @@ async function sendRuleDm(
       contactId,
       tagId: rule.tag_id,
       context: conversationId ? { conversation_id: conversationId } : {},
-    }).catch((err) => console.error('[instagram] tagging the commenter failed:', err))
+    }).catch((err) => console.error('[instagram] tagging the commenter failed:', safeErrorSummary(err)))
   }
 
   return { dm_status: status, dm_sent_at: sentAt, contact_id: contactId, conversation_id: conversationId }
@@ -583,7 +584,7 @@ export async function deliverPendingRuleContent(
   if (args.tappedRuleId) query = query.eq('rule_id', args.tappedRuleId)
   const { data: pendingRows, error } = await query
   if (error) {
-    if (!isMissingTable(error)) console.error('[instagram] pending rule lookup failed:', error)
+    if (!isMissingTable(error)) console.error('[instagram] pending rule lookup failed:', safeErrorSummary(error))
     return false
   }
   const pending = pendingRows?.[0] as { id: string; rule_id: string | null } | undefined
@@ -643,7 +644,7 @@ export async function followGate(
     bodyText,
     buttons: [button],
     payload: { kind: 'buttons', body: bodyText, buttons: [button] },
-  }).catch((err) => console.error('[instagram] sending the follow request failed:', err))
+  }).catch((err) => console.error('[instagram] sending the follow request failed:', safeErrorSummary(err)))
   return true
 }
 
@@ -669,7 +670,7 @@ export async function deliverRuleContent(
         kind: item.kind === 'document' ? 'document' : 'image',
         link: item.media_url as string,
         caption: (item.name as string) || undefined,
-      }).catch((err) => console.error('[instagram] sending the rule catalog item failed:', err))
+      }).catch((err) => console.error('[instagram] sending the rule catalog item failed:', safeErrorSummary(err)))
     }
   }
   // The rule's own file (080): a PDF or a picture. Instagram refuses some
@@ -677,7 +678,7 @@ export async function deliverRuleContent(
   if (rule.dm_media_url) {
     const kind = rule.dm_media_kind ?? 'document'
     await instagramEngineSendMedia({ ...base, kind, link: rule.dm_media_url }).catch(async (err) => {
-      console.error('[instagram] sending the rule file failed, sending its link:', err)
+      console.error('[instagram] sending the rule file failed, sending its link:', safeErrorSummary(err))
       const label = rule.dm_media_name?.trim() || (kind === 'document' ? '📄 Documento' : '🖼️ Imagen')
       await instagramEngineSendText({ ...base, text: `${label}
 ${rule.dm_media_url}` }).catch((err2) =>
@@ -688,7 +689,7 @@ ${rule.dm_media_url}` }).catch((err2) =>
   const text = ruleContentText(rule)
   if (text) {
     await instagramEngineSendText({ ...base, text }).catch((err) =>
-      console.error('[instagram] sending the rule content failed:', err),
+      console.error('[instagram] sending the rule content failed:', safeErrorSummary(err)),
     )
   }
   // Then the automation the rule starts (e.g. qualify the lead): the
@@ -719,7 +720,7 @@ export async function drainInstagramDmQueue(db: SupabaseClient, now: number = Da
     .order('created_at', { ascending: true })
     .limit(QUEUE_BATCH)
   if (error) {
-    if (!isMissingTable(error) && error.code !== '42703') console.error('[instagram] loading the DM queue failed:', error)
+    if (!isMissingTable(error) && error.code !== '42703') console.error('[instagram] loading the DM queue failed:', safeErrorSummary(error))
     return 0
   }
   type Queued = {
@@ -776,7 +777,7 @@ export async function drainInstagramDmQueue(db: SupabaseClient, now: number = Da
         if (patch.dm_status !== 'failed') sent += 1
       }
     } catch (err) {
-      console.error('[instagram] draining the DM queue failed for', accountId, err)
+      console.error('[instagram] draining the DM queue failed for', accountId, safeErrorSummary(err))
     }
   }
   return sent

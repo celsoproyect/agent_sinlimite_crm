@@ -10,6 +10,8 @@ import {
   type InstagramOutbound,
 } from './api'
 import { loadInstagramConnection, type InstagramConnection } from './connection'
+import type { MessagingWindow } from '@/lib/meta/window'
+import { logMetaWarning } from '@/lib/meta/log'
 import { splitInstagramText, toInstagramText } from './format'
 
 // ============================================================
@@ -83,20 +85,31 @@ export async function loadInstagramRecipient(
 }
 
 /** Meta's "outside the allowed window" (the 24-hour rule). */
-function isWindowError(err: unknown): boolean {
+export function isWindowError(err: unknown): boolean {
   const e = err as { code?: number; subcode?: number; message?: string }
   return e?.subcode === 2534022 || e?.code === 10 || /outside of allowed window/i.test(e?.message ?? '')
 }
 
-async function deliver(to: InstagramRecipient, message: InstagramOutbound): Promise<string> {
+export const WINDOW_CLOSED_MESSAGE =
+  'Pasaron más de 24 horas desde el último mensaje del cliente; Instagram no permite escribirle hasta que vuelva a escribir.'
+export const HUMAN_WINDOW_CLOSED_MESSAGE =
+  'Pasaron más de 7 días desde el último mensaje del cliente; Instagram no permite escribirle hasta que vuelva a escribir.'
+export const HUMAN_AGENT_REFUSED_MESSAGE =
+  'Pasaron más de 24 horas desde el último mensaje del cliente. Instagram solo permite responder hasta 7 días después con la etiqueta de agente humano, y Meta la rechazó (la app necesita el permiso Human Agent aprobado).'
+
+/**
+ * One DM. `window` is set only for a person's reply from the inbox:
+ * 'human_agent' sends it tagged HUMAN_AGENT.
+ */
+async function deliver(to: InstagramRecipient, message: InstagramOutbound, window?: MessagingWindow): Promise<string> {
   try {
-    const mid = await sendInstagramMessage(to.conn.accessToken, { id: to.igsid }, message)
+    const mid = await sendInstagramMessage(to.conn.accessToken, { id: to.igsid }, message, { window })
     rememberSentMid(mid)
     return mid
   } catch (err) {
     if (isWindowError(err)) {
       throw new InstagramSendError(
-        'Pasaron más de 24 horas desde el último mensaje del cliente; Instagram no permite escribirle hasta que vuelva a escribir.',
+        window === 'human_agent' ? HUMAN_AGENT_REFUSED_MESSAGE : WINDOW_CLOSED_MESSAGE,
         'window_closed',
       )
     }
@@ -109,13 +122,14 @@ export async function deliverInstagramText(
   to: InstagramRecipient,
   text: string,
   quickReplies?: { title: string; payload: string }[],
+  window?: MessagingWindow,
 ): Promise<string[]> {
   const parts = splitInstagramText(toInstagramText(text))
   if (parts.length === 0) return []
   const mids: string[] = []
   for (let i = 0; i < parts.length; i++) {
     const last = i === parts.length - 1
-    mids.push(await deliver(to, { kind: 'text', text: parts[i], quickReplies: last ? quickReplies : undefined }))
+    mids.push(await deliver(to, { kind: 'text', text: parts[i], quickReplies: last ? quickReplies : undefined }, window))
   }
   return mids
 }
@@ -130,9 +144,10 @@ export async function deliverInstagramMedia(
   kind: MediaKind,
   url: string,
   caption?: string | null,
+  window?: MessagingWindow,
 ): Promise<{ mediaMid: string; captionMids: string[] }> {
-  const mediaMid = await deliver(to, { kind: 'attachment', type: instagramAttachmentType(kind), url })
-  const captionMids = caption?.trim() ? await deliverInstagramText(to, caption) : []
+  const mediaMid = await deliver(to, { kind: 'attachment', type: instagramAttachmentType(kind), url }, window)
+  const captionMids = caption?.trim() ? await deliverInstagramText(to, caption, undefined, window) : []
   return { mediaMid, captionMids }
 }
 
@@ -252,6 +267,6 @@ export async function instagramMarkRead(
     await sendInstagramSenderAction(to.conn.accessToken, to.igsid, 'mark_seen')
     if (args.typing) await sendInstagramSenderAction(to.conn.accessToken, to.igsid, 'typing_on')
   } catch (err) {
-    console.warn('[instagram] mark-read failed:', err instanceof Error ? err.message : err)
+    logMetaWarning('instagram', 'mark-read failed', err)
   }
 }

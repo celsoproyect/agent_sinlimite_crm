@@ -40,7 +40,8 @@
         "whatsapp": "WhatsApp",
         "web": "Chat web",
         "form": "Formulario web",
-        "instagram": "Instagram"
+        "instagram": "Instagram",
+        "messenger": "Messenger"
       },
       "dateField": "Fecha por",
       "dateCreated": "Creación",
@@ -195,7 +196,8 @@
     "instagramOffersModule": "Instagram: ofertas por publicación",
     "instagramEngagementModule": "Instagram: historias, menú y botones de inicio",
     "instagramReportsModule": "Instagram: resultados por publicación",
-    "instagramLinksModule": "Instagram: enlaces y QR de campaña"
+    "instagramLinksModule": "Instagram: enlaces y QR de campaña",
+    "messengerModule": "Facebook Messenger"
   },
   "Push": {
     "title": "Notificaciones en este dispositivo",
@@ -474,7 +476,8 @@
     "composer": {
       "draftHint": "Toca el ✨ para redactar una respuesta con IA — puedes editarla antes de enviarla",
       "sessionExpiredHint": "La sesión de 24 horas expiró. Usa una plantilla para reconectar.",
-      "instagramWindowHint": "La ventana de 24 horas de Instagram se cerró. Podrás responder cuando el cliente vuelva a escribir.",
+      "instagramWindowHint": "Pasaron más de 7 días desde el último mensaje del cliente. Instagram no permite responder hasta que vuelva a escribir.",
+      "messengerWindowHint": "Pasaron más de 7 días desde el último mensaje del cliente. Messenger no permite responder hasta que vuelva a escribir.",
       "templates": "Plantillas",
       "readOnlyPlaceholder": "Solo lectura — los visores pueden explorar pero no responder",
       "sessionExpiredPlaceholder": "Sesión expirada - usa una plantilla",
@@ -1295,7 +1298,7 @@
       "setupDesc": "Pega estas direcciones en Instagram → Configuración de la API con inicio de sesión de Instagram.",
       "webhookUrl": "URL del webhook",
       "redirectUri": "URI de redirección de OAuth",
-      "windowNote": "Instagram solo permite responder dentro de las 24 horas siguientes al último mensaje del cliente.",
+      "windowNote": "El agente de IA y las automatizaciones solo responden dentro de las 24 horas siguientes al último mensaje del cliente. Una persona de tu equipo puede responder hasta 7 días después (etiqueta de agente humano).",
       "copy": "Copiar",
       "copied": "Copiado",
       "saveFailed": "No se pudo guardar. Intenta de nuevo.",
@@ -1307,6 +1310,63 @@
         "not_configured": "Instagram no está configurado en el servidor.",
         "migration": "Falta aplicar la migración 078 en Supabase.",
         "in_use": "Esa cuenta de Instagram ya está conectada a otra cuenta del CRM."
+      }
+    },
+    "permissions": {
+      "title": "Qué permisos pide y para qué",
+      "description": "Al conectar, Meta te muestra estos permisos. Esto es lo que el CRM hace con cada uno:",
+      "footer": "El CRM no publica nada en tu nombre, no lee tus publicaciones de Facebook y no vende tus datos. Puedes desconectar en cualquier momento: el acceso se borra al instante y los datos recibidos se eliminan en 30 días.",
+      "scopes": {
+        "instagram_business_basic": "Ver el nombre, la foto y las publicaciones de tu cuenta profesional, para mostrarla aquí y asociar los comentarios a cada publicación.",
+        "instagram_business_manage_messages": "Recibir los mensajes directos en la bandeja de entrada y responderlos (tu equipo o el agente de IA).",
+        "instagram_business_manage_comments": "Leer los comentarios de tus publicaciones y responderlos u ocultarlos según tus reglas de palabras clave.",
+        "pages_show_list": "Ver la lista de páginas de Facebook que administras, para que elijas cuál conectar.",
+        "pages_messaging": "Recibir los mensajes de Messenger de la página en la bandeja de entrada y responderlos (tu equipo o el agente de IA).",
+        "pages_manage_metadata": "Suscribir la página a los avisos (webhooks) de Messenger, para que los mensajes nuevos lleguen al CRM al instante.",
+        "business_management": "Encontrar las páginas que pertenecen a tu portafolio comercial de Meta (Business Manager) al conectar."
+      }
+    },
+    "messenger": {
+      "loadFailed": "No se pudo cargar el estado de Messenger.",
+      "retry": "Reintentar",
+      "title": "Facebook Messenger",
+      "description": "Conecta la página de Facebook del negocio: los mensajes de Messenger llegan a la bandeja de entrada y el agente de IA o tu equipo los responden.",
+      "pageTitle": "Página de Facebook",
+      "pageDesc": "Inicia sesión con Facebook y elige la página que quieres atender desde aquí. Necesitas poder administrar sus mensajes.",
+      "notConnected": "No hay ninguna página conectada.",
+      "connect": "Conectar con Facebook",
+      "disconnect": "Desconectar",
+      "disconnectConfirm": "¿Desconectar la página? Dejarán de llegar mensajes nuevos y el acceso se borra ahora. Por privacidad, las conversaciones y los contactos que vinieron de Messenger se eliminan en 30 días, salvo que vuelvas a conectar la misma página antes.",
+      "disconnected": "Messenger desconectado",
+      "connectedHint": "Conectada. Los mensajes de Messenger llegan a la bandeja de entrada.",
+      "chooseTitle": "Administras varias páginas. Elige cuál conectar:",
+      "choose": "Conectar esta",
+      "cancel": "Cancelar",
+      "chooseExpired": "La selección caducó. Vuelve a pulsar «Conectar con Facebook».",
+      "noMessagingRole": "Tu rol en esta página no permite responder mensajes.",
+      "migrationPending": "Falta aplicar la migración 085 en Supabase.",
+      "notConfigured": "Falta configurar META_APP_ID y META_APP_SECRET en el servidor.",
+      "aiTitle": "Agente de IA en Messenger",
+      "aiDesc": "El mismo agente de WhatsApp responde los mensajes de Messenger, con su catálogo, base de conocimiento y agenda.",
+      "aiSwitch": "Responder mensajes de Messenger con IA",
+      "setupTitle": "Datos para la app de Meta",
+      "setupDesc": "Pega estas direcciones en Messenger → Configuración (webhook) y en Inicio de sesión con Facebook para empresas (URI de redirección).",
+      "webhookUrl": "URL del webhook",
+      "redirectUri": "URI de redirección de OAuth",
+      "windowNote": "El agente de IA y las automatizaciones solo responden dentro de las 24 horas siguientes al último mensaje del cliente. Una persona de tu equipo puede responder hasta 7 días después (etiqueta de agente humano).",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "saveFailed": "No se pudo guardar. Intenta de nuevo.",
+      "result": {
+        "connected": "Messenger conectado",
+        "denied": "Cancelaste el permiso en Facebook.",
+        "error": "No se pudo conectar la página. Intenta de nuevo.",
+        "forbidden": "Solo el propietario o un administrador puede conectar Messenger.",
+        "not_configured": "Messenger no está configurado en el servidor.",
+        "migration": "Falta aplicar la migración 085 en Supabase.",
+        "in_use": "Esa página ya está conectada a otra cuenta del CRM.",
+        "no_pages": "No encontramos páginas de Facebook que puedas administrar. Revisa que diste acceso a la página al conectar.",
+        "no_messaging": "Tu rol en esa página no permite responder mensajes."
       }
     }
   },
@@ -3377,7 +3437,8 @@
       "whatsapp": "WhatsApp",
       "web": "Web",
       "other": "Otros",
-      "instagram": "Instagram"
+      "instagram": "Instagram",
+      "messenger": "Messenger"
     },
     "loadFailed": "No se pudo cargar el reporte.",
     "units": {

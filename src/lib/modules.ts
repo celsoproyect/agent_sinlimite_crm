@@ -54,6 +54,9 @@
 // `instagram_links` (migration 083): campaign links and QR codes
 //   (ig.me/m/<account>?ref=CODE through <site>/go/<slug>), each running a
 //   welcome, a rule, an automation or the AI, with clicks → chats → sales.
+// `messenger` (migration 085, off by default): a Facebook Page's Messenger
+//   chats in the inbox (Facebook Login for Business, Canales → Facebook
+//   Messenger), answered by the AI agent, flows, automations and the team.
 // ============================================================
 
 export const MODULE_KEYS = [
@@ -76,6 +79,7 @@ export const MODULE_KEYS = [
   "instagram_engagement",
   "instagram_reports",
   "instagram_links",
+  "messenger",
   "widget_booking",
   "google_calendar",
   "web_push",
@@ -108,6 +112,7 @@ export const DEFAULT_OFF_MODULES: ReadonlySet<ModuleKey> = new Set<ModuleKey>([
   "events",
   "properties",
   "instagram",
+  "messenger",
 ]);
 
 /** Missing key = enabled, except for DEFAULT_OFF_MODULES, which need an

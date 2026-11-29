@@ -8,6 +8,7 @@ import { WidgetSettings } from '@/components/channels/widget-settings';
 import { LeadFormSettings } from '@/components/channels/lead-form-settings';
 import { TelegramSettings } from '@/components/channels/telegram-settings';
 import { InstagramSettings } from '@/components/channels/instagram-settings';
+import { MessengerSettings } from '@/components/channels/messenger-settings';
 import { useAuth } from '@/hooks/use-auth';
 import { isModuleEnabled } from '@/lib/modules';
 
@@ -16,6 +17,7 @@ export default function ChannelsPage() {
   const { account, canEditSettings, profileLoading } = useAuth();
   const telegramModule = isModuleEnabled(account?.enabled_modules, 'telegram');
   const instagramModule = isModuleEnabled(account?.enabled_modules, 'instagram');
+  const messengerModule = isModuleEnabled(account?.enabled_modules, 'messenger');
   const { ready: moduleReady, loading: moduleGateLoading } = useModuleGate('channels');
 
   if (moduleGateLoading || !moduleReady || profileLoading) {
@@ -49,7 +51,12 @@ export default function ChannelsPage() {
 
       <div className="space-y-10 divide-y divide-border">
         {instagramModule && <InstagramSettings />}
-        <div className={instagramModule ? 'pt-8' : undefined}>
+        {messengerModule && (
+          <div className={instagramModule ? 'pt-8' : undefined}>
+            <MessengerSettings />
+          </div>
+        )}
+        <div className={instagramModule || messengerModule ? 'pt-8' : undefined}>
           <WidgetSettings />
         </div>
         <div className="pt-8">

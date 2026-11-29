@@ -24,6 +24,7 @@ import {
   type InstagramEvent,
   type InstagramWebhookBody,
 } from './webhook'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // ============================================================
 // Inbound Instagram DMs (module `instagram`, migration 078). Mirrors the
@@ -68,7 +69,7 @@ export async function processInstagramWebhook(body: InstagramWebhookBody): Promi
         else if (event.kind === 'referral') await handleReferral(db, conn, event)
         else await handleCustomerEvent(db, conn, event)
       } catch (err) {
-        console.error('[instagram] event failed:', event.kind, err)
+        console.error('[instagram] event failed:', event.kind, safeErrorSummary(err))
       }
     }
   }
@@ -172,7 +173,7 @@ async function handleCustomerEvent(
     accessToken: conn.accessToken,
     followGateText,
   }).catch((err) => {
-    console.error('[instagram] delivering the rule content failed:', err)
+    console.error('[instagram] delivering the rule content failed:', safeErrorSummary(err))
     return false
   })
   // Campaign links (083): the chat came by ig.me/...?ref=CODE (on this
@@ -247,7 +248,7 @@ async function handleCustomerEvent(
         conversation_id: conversation.id,
         interactive_reply_id: interactiveReplyId ?? undefined,
       },
-    }).catch((err) => console.error('[instagram] automations dispatch failed:', err))
+    }).catch((err) => console.error('[instagram] automations dispatch failed:', safeErrorSummary(err)))
   }
 
   const understandable = parts.some((p) => ['image', 'audio', 'document'].includes(p.contentType))
@@ -356,7 +357,7 @@ async function handleEcho(
     { onConflict: 'conversation_id,message_id', ignoreDuplicates: true },
   )
   if (error) {
-    console.error('[instagram] saving an app-typed reply failed:', error)
+    console.error('[instagram] saving an app-typed reply failed:', safeErrorSummary(error))
     return
   }
   const now = new Date().toISOString()

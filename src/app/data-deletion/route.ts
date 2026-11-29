@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request) {
   const raw = new URL(request.url).searchParams.get('code')?.trim().toUpperCase() ?? null
-  const code = raw && /^IGD-[A-Z0-9]{6,20}$/.test(raw) ? raw : null
+  const code = raw && /^(IGD|FBD)-[A-Z0-9]{6,20}$/.test(raw) ? raw : null
   const record = code ? await loadDeletionStatus(supabaseAdmin(), code) : null
   return new NextResponse(deletionStatusHtml(record, raw ? (code ?? raw.slice(0, 24)) : null, { owner: LEGAL_OWNER, site: LEGAL_SITE_URL }), {
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
