@@ -8,6 +8,7 @@ import {
   parseSignedRequest,
   purgeDueInstagramDeletions,
 } from '@/lib/instagram/data-deletion'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // Meta's "Data deletion request URL": answers { url, confirmation_code }
 // as Meta requires and purges the account's Instagram data right after
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   try {
     code = (await fileDeletionForMetaUser(db, parsed.userId, 'deletion_request')).code
   } catch (err) {
-    console.error('[instagram] data deletion request failed:', err)
+    console.error('[instagram] data deletion request failed:', safeErrorSummary(err))
     return NextResponse.json({ error: 'failed' }, { status: 500 })
   }
   // Before migration 084 nothing can be tracked; Meta still needs a code.

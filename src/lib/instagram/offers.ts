@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { businessToday } from '@/lib/business-timezone'
 import { accountModuleEnabled } from '@/lib/modules-server'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // ============================================================
 // Phase 3 (module `instagram_offers`, migration 082): every post or reel
@@ -137,7 +138,7 @@ export async function conversationOfferPrompt(
       ? `${block}\nThis offer EXPIRED on ${found.offer.expiresOn}.`
       : block
   } catch (err) {
-    console.error('[instagram] loading the post offer failed:', err)
+    console.error('[instagram] loading the post offer failed:', safeErrorSummary(err))
     return null
   }
 }

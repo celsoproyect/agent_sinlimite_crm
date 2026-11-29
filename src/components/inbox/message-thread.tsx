@@ -248,7 +248,11 @@ export function MessageThread({
     };
   }, []);
 
-  // 24-hour session timer
+  // Reply window: 24 hours on WhatsApp; on Instagram and Messenger a
+  // person may answer up to 7 days later (HUMAN_AGENT tag, sent by the
+  // server after the first 24 hours).
+  const windowHours =
+    conversation?.channel === "instagram" || conversation?.channel === "messenger" ? 24 * 7 : 24;
   const sessionInfo = useMemo(() => {
     if (!messages.length) return { expired: false, remaining: "" };
 
@@ -260,20 +264,20 @@ export function MessageThread({
     if (!lastCustomerMsg) return { expired: true, remaining: tTimer("noCustomerMessages") };
 
     const hoursSince = differenceInHours(new Date(), new Date(lastCustomerMsg.created_at));
-    const expired = hoursSince >= 24;
+    const expired = hoursSince >= windowHours;
 
     if (expired) {
       return { expired: true, remaining: tTimer("expired") };
     }
 
-    const hoursLeft = 24 - hoursSince;
+    const hoursLeft = windowHours - hoursSince;
     const remaining =
       hoursLeft >= 1
         ? tTimer("xhRemaining", { hours: Math.floor(hoursLeft) })
         : tTimer("xmRemaining", { minutes: Math.floor(hoursLeft * 60) });
 
     return { expired, remaining };
-  }, [messages, tTimer]);
+  }, [messages, tTimer, windowHours]);
 
   // Store latest callback in a ref so fetchMessages doesn't need to
   // depend on `onMessagesLoaded` — otherwise parent re-renders cause
@@ -1262,7 +1266,8 @@ export function MessageThread({
         <MessageComposer
           conversationId={conversation.id}
           sessionExpired={sessionInfo.expired}
-          templatesAvailable={conversation.channel !== "instagram"}
+          templatesAvailable={conversation.channel !== "instagram" && conversation.channel !== "messenger"}
+          windowHintKey={conversation.channel === "messenger" ? "messengerWindowHint" : "instagramWindowHint"}
           onSend={handleSend}
           onTyping={handleTyping}
           onSendMedia={handleSendMedia}

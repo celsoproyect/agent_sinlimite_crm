@@ -40,7 +40,8 @@
         "whatsapp": "WhatsApp",
         "web": "Web chat",
         "form": "Web form",
-        "instagram": "Instagram"
+        "instagram": "Instagram",
+        "messenger": "Messenger"
       },
       "dateField": "Date by",
       "dateCreated": "Created",
@@ -195,7 +196,8 @@
     "instagramOffersModule": "Instagram: offers per post",
     "instagramEngagementModule": "Instagram: stories, menu and ice breakers",
     "instagramReportsModule": "Instagram: results per post",
-    "instagramLinksModule": "Instagram: campaign links & QR"
+    "instagramLinksModule": "Instagram: campaign links & QR",
+    "messengerModule": "Facebook Messenger"
   },
   "Push": {
     "title": "Notifications on this device",
@@ -474,7 +476,8 @@
     "composer": {
       "draftHint": "Tap the ✨ to draft a reply with AI — you can edit it before sending",
       "sessionExpiredHint": "24-hour session expired. Use a template to re-engage.",
-      "instagramWindowHint": "Instagram's 24-hour window closed. You can reply once the customer writes again.",
+      "instagramWindowHint": "More than 7 days have passed since the customer's last message. Instagram doesn't allow replies until they write again.",
+      "messengerWindowHint": "More than 7 days have passed since the customer's last message. Messenger doesn't allow replies until they write again.",
       "templates": "Templates",
       "readOnlyPlaceholder": "Read-only — viewers can browse but not reply",
       "sessionExpiredPlaceholder": "Session expired - use a template",
@@ -1295,7 +1298,7 @@
       "setupDesc": "Paste these addresses in Instagram → API setup with Instagram login.",
       "webhookUrl": "Webhook URL",
       "redirectUri": "OAuth redirect URI",
-      "windowNote": "Instagram only allows replies within 24 hours of the customer's last message.",
+      "windowNote": "The AI agent and automations only reply within 24 hours of the customer's last message. A person on your team can reply up to 7 days later (human agent tag).",
       "copy": "Copy",
       "copied": "Copied",
       "saveFailed": "Couldn't save. Try again.",
@@ -1307,6 +1310,63 @@
         "not_configured": "Instagram is not configured on the server.",
         "migration": "Migration 078 still has to be applied in Supabase.",
         "in_use": "That Instagram account is already connected to another CRM account."
+      }
+    },
+    "permissions": {
+      "title": "Which permissions it asks for, and why",
+      "description": "When you connect, Meta shows you these permissions. This is what the CRM does with each one:",
+      "footer": "The CRM never posts on your behalf, doesn't read your Facebook posts and doesn't sell your data. You can disconnect at any time: access is deleted at once and the data received is deleted within 30 days.",
+      "scopes": {
+        "instagram_business_basic": "See your professional account's name, photo and posts, to show it here and link comments to each post.",
+        "instagram_business_manage_messages": "Receive direct messages in the inbox and reply to them (your team or the AI agent).",
+        "instagram_business_manage_comments": "Read comments on your posts and reply to or hide them according to your keyword rules.",
+        "pages_show_list": "See the list of Facebook Pages you manage, so you can pick the one to connect.",
+        "pages_messaging": "Receive the Page's Messenger messages in the inbox and reply to them (your team or the AI agent).",
+        "pages_manage_metadata": "Subscribe the Page to Messenger webhooks, so new messages reach the CRM right away.",
+        "business_management": "Find the Pages that belong to your Meta business portfolio (Business Manager) when connecting."
+      }
+    },
+    "messenger": {
+      "loadFailed": "Couldn't load the Messenger status.",
+      "retry": "Retry",
+      "title": "Facebook Messenger",
+      "description": "Connect the business's Facebook Page: Messenger messages land in the inbox and the AI agent or your team answers them.",
+      "pageTitle": "Facebook Page",
+      "pageDesc": "Log in with Facebook and pick the Page you want to handle from here. You need to be able to manage its messages.",
+      "notConnected": "No Page is connected.",
+      "connect": "Connect with Facebook",
+      "disconnect": "Disconnect",
+      "disconnectConfirm": "Disconnect the Page? New messages will stop arriving and access is deleted now. For privacy, conversations and contacts that came from Messenger are deleted within 30 days, unless you connect the same Page again before then.",
+      "disconnected": "Messenger disconnected",
+      "connectedHint": "Connected. Messenger messages land in the inbox.",
+      "chooseTitle": "You manage several Pages. Pick the one to connect:",
+      "choose": "Connect this one",
+      "cancel": "Cancel",
+      "chooseExpired": "The selection expired. Press “Connect with Facebook” again.",
+      "noMessagingRole": "Your role on this Page can't reply to messages.",
+      "migrationPending": "Migration 085 still has to be applied in Supabase.",
+      "notConfigured": "META_APP_ID and META_APP_SECRET are not set on the server.",
+      "aiTitle": "AI agent on Messenger",
+      "aiDesc": "The same agent as on WhatsApp answers Messenger messages, with its catalog, knowledge base and calendar.",
+      "aiSwitch": "Answer Messenger messages with AI",
+      "setupTitle": "Values for the Meta app",
+      "setupDesc": "Paste these addresses in Messenger → Settings (webhook) and in Facebook Login for Business (redirect URI).",
+      "webhookUrl": "Webhook URL",
+      "redirectUri": "OAuth redirect URI",
+      "windowNote": "The AI agent and automations only reply within 24 hours of the customer's last message. A person on your team can reply up to 7 days later (human agent tag).",
+      "copy": "Copy",
+      "copied": "Copied",
+      "saveFailed": "Couldn't save. Try again.",
+      "result": {
+        "connected": "Messenger connected",
+        "denied": "You declined the permission on Facebook.",
+        "error": "Couldn't connect the Page. Try again.",
+        "forbidden": "Only the owner or an admin can connect Messenger.",
+        "not_configured": "Messenger is not configured on the server.",
+        "migration": "Migration 085 still has to be applied in Supabase.",
+        "in_use": "That Page is already connected to another CRM account.",
+        "no_pages": "We couldn't find Facebook Pages you can manage. Check that you gave access to the Page when connecting.",
+        "no_messaging": "Your role on that Page can't reply to messages."
       }
     }
   },
@@ -3377,7 +3437,8 @@
       "whatsapp": "WhatsApp",
       "web": "Web",
       "other": "Other",
-      "instagram": "Instagram"
+      "instagram": "Instagram",
+      "messenger": "Messenger"
     },
     "loadFailed": "Couldn't load the report.",
     "units": {

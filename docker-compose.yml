@@ -46,6 +46,10 @@ services:
       INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
       INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
       INSTAGRAM_WEBHOOK_VERIFY_TOKEN: ${INSTAGRAM_WEBHOOK_VERIFY_TOKEN:-}
+      # Facebook Messenger (module `messenger`) and the Graph API version.
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+      META_FB_LOGIN_CONFIG_ID: ${META_FB_LOGIN_CONFIG_ID:-}
+      META_GRAPH_VERSION: ${META_GRAPH_VERSION:-}
       BOOKING_REMINDERS_INTERVAL: ${BOOKING_REMINDERS_INTERVAL:-}
       # Web Push (handoff alerts on phones). Generate with
       # `npx web-push generate-vapid-keys`; without them push is off.

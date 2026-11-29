@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ContactAvatar } from "@/components/contacts/contact-avatar";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
-import { Search, ChevronDown, X, Camera } from "lucide-react";
+import { Search, ChevronDown, X, Camera, MessageCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { es as esLocale } from "date-fns/locale";
@@ -513,6 +513,15 @@ function ConversationItem({
             aria-label="Instagram"
           >
             <Camera className="size-2.5 text-white" />
+          </span>
+        )}
+        {conversation.channel === "messenger" && (
+          <span
+            className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-[#0866ff] ring-2 ring-background"
+            title="Messenger"
+            aria-label="Messenger"
+          >
+            <MessageCircle className="size-2.5 text-white" />
           </span>
         )}
       </div>

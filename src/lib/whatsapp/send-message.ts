@@ -46,10 +46,13 @@ import type { MessageTemplate } from '@/types';
 import {
   deliverInstagramMedia,
   deliverInstagramText,
+  HUMAN_WINDOW_CLOSED_MESSAGE,
   InstagramSendError,
   loadInstagramRecipient,
 } from '@/lib/instagram/send';
 import { toInstagramText } from '@/lib/instagram/format';
+import { humanReplyWindow } from '@/lib/meta/conversation';
+import { sendMessengerFromConversation } from '@/lib/messenger/inbox-send';
 import {
   resolveTemplateRow,
   templateBodyParams,
@@ -243,6 +246,10 @@ export async function sendMessageToConversation(
   // Instagram conversations (migration 078) are answered by DM.
   if (conversation.channel === 'instagram') {
     return sendInstagramFromConversation(db, accountId, conversation, params);
+  }
+  // Facebook Messenger conversations (module `messenger`, migration 085).
+  if (conversation.channel === 'messenger') {
+    return sendMessengerFromConversation(db, accountId, conversation, params);
   }
 
   const contact = conversation.contact;
@@ -592,12 +599,19 @@ async function sendInstagramFromConversation(
     );
   }
 
+  // A person is answering: within 24 hours a normal reply, from 24 hours
+  // to 7 days tagged HUMAN_AGENT, after that Instagram refuses.
+  const replyWindow = await humanReplyWindow(db, conversation.id);
+  if (replyWindow === 'closed') {
+    throw new SendMessageError('window_closed', HUMAN_WINDOW_CLOSED_MESSAGE, 409);
+  }
+
   let mid = '';
   let persistedText: string | null = null;
   try {
     const to = await loadInstagramRecipient(db, accountId, conversation.contact_id);
     if ((MEDIA_KINDS as readonly string[]).includes(messageType)) {
-      const sent = await deliverInstagramMedia(to, messageType as MediaKind, mediaUrl!, contentText);
+      const sent = await deliverInstagramMedia(to, messageType as MediaKind, mediaUrl!, contentText, replyWindow);
       mid = sent.mediaMid;
       persistedText = contentText ? toInstagramText(contentText) : null;
     } else if (messageType === 'interactive') {
@@ -606,11 +620,11 @@ async function sendInstagramFromConversation(
         p.kind === 'buttons'
           ? p.buttons.map((b) => ({ title: b.title, payload: b.id }))
           : p.sections.flatMap((sec) => sec.rows.map((r) => ({ title: r.title, payload: r.id })));
-      const mids = await deliverInstagramText(to, p.body, choices);
+      const mids = await deliverInstagramText(to, p.body, choices, replyWindow);
       mid = mids[mids.length - 1] ?? '';
       persistedText = toInstagramText(p.body);
     } else {
-      const mids = await deliverInstagramText(to, contentText ?? '');
+      const mids = await deliverInstagramText(to, contentText ?? '', undefined, replyWindow);
       mid = mids[0] ?? '';
       persistedText = toInstagramText(contentText ?? '');
     }
@@ -655,6 +669,9 @@ async function sendInstagramFromConversation(
           : persistedText || `[${messageType}]`,
       last_message_at: now,
       updated_at: now,
+      // A person answered: the AI steps back on this chat (the inbox
+      // banner turns it back on), as when they answer from the app.
+      ai_autoreply_disabled: true,
     })
     .eq('id', conversation.id);
 

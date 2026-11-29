@@ -2,6 +2,7 @@ import { NextResponse, after } from 'next/server'
 import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
 import { processInstagramWebhook } from '@/lib/instagram/inbound'
 import type { InstagramWebhookBody } from '@/lib/instagram/webhook'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // Instagram webhooks (module `instagram`, migration 078). Configured in
 // the Meta app under Instagram → API setup with Instagram login →
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     try {
       await processInstagramWebhook(body)
     } catch (err) {
-      console.error('[instagram] processing the webhook failed:', err)
+      console.error('[instagram] processing the webhook failed:', safeErrorSummary(err))
     }
   })
   return NextResponse.json({ status: 'received' })

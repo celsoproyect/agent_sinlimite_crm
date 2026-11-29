@@ -5,6 +5,7 @@ import { loadInstagramConnection } from '@/lib/instagram/connection'
 import { profileInput } from '@/lib/instagram/engagement'
 import { instagramDbError, instagramGuard, isMissingInstagramSchema } from '@/lib/instagram/page-api'
 import { normalizeInstagramSettings, profileChanged } from '@/lib/instagram/settings'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // accounts.instagram_settings (migration 082): comments AI, story-mention
 // thanks, follow text, ice breakers, menu and the hourly DM limit. Any
@@ -53,7 +54,7 @@ export async function PUT(request: Request) {
       }
       // Accounts connected before live_comments existed pick it up here.
       await subscribeInstagramWebhooks(conn.accessToken).catch((err) =>
-        console.error('[instagram] re-subscribing the webhooks failed:', err),
+        console.error('[instagram] re-subscribing the webhooks failed:', safeErrorSummary(err)),
       )
     } else {
       next.profile_error = 'not_connected'

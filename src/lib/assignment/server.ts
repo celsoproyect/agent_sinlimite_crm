@@ -248,7 +248,9 @@ export async function assignChatWithoutAi(
 /** Instagram chats are named as such in alerts: their contacts have no
  *  phone, so the name alone doesn't say which inbox to open. */
 export function withChannel(name: string, channel: string | null | undefined): string {
-  return channel === 'instagram' ? `${name} (Instagram)` : name
+  if (channel === 'instagram') return `${name} (Instagram)`
+  if (channel === 'messenger') return `${name} (Messenger)`
+  return name
 }
 
 interface StaleRow {

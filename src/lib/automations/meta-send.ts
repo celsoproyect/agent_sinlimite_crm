@@ -13,6 +13,7 @@ import {
 } from '@/lib/whatsapp/template-body'
 import { supabaseAdmin } from './admin-client'
 import { conversationChannel, instagramEngineSendText } from '@/lib/instagram/send'
+import { messengerEngineSendText } from '@/lib/messenger/send'
 
 // ------------------------------------------------------------
 // Automation-side Meta sender.
@@ -111,9 +112,14 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
 
   // Instagram conversations (migration 078): text goes as a DM; WhatsApp
   // templates don't exist there.
-  if ((await conversationChannel(db, input.conversationId)) === 'instagram') {
+  const channel = await conversationChannel(db, input.conversationId)
+  if (channel === 'instagram') {
     if (input.kind === 'template') throw new Error('Instagram conversations cannot receive WhatsApp templates')
     return instagramEngineSendText(input)
+  }
+  if (channel === 'messenger') {
+    if (input.kind === 'template') throw new Error('Messenger conversations cannot receive WhatsApp templates')
+    return messengerEngineSendText(input)
   }
 
   // Scope the contact + config lookups by account_id, not user_id.

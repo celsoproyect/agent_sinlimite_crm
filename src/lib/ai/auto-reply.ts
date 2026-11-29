@@ -32,12 +32,13 @@ import type { ProductCardMetadata } from '@/types'
 import type { ResolvedAttachment } from './types'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { HANDOFF_FAREWELL, notifyTeamOfHandoff, summarizeHandoff, withHandoffReason } from './handoff-notify'
-import { assignChatWithoutAi, autoAssignConversation } from '@/lib/assignment/server'
+import { assignChatWithoutAi, autoAssignConversation, withChannel } from '@/lib/assignment/server'
 import { applyQualificationCapture, loadQualificationContext, qualificationPrompt } from './qualification-server'
 import { formatQualificationBlock } from './qualification'
 import { productCardCaption } from './whatsapp-format'
 import { conversationOfferPrompt } from '@/lib/instagram/offers'
 import { linkPromptForConversation } from '@/lib/instagram/links'
+import { MESSENGER_PLACEHOLDER_NAME } from '@/lib/messenger/placeholder'
 
 // Pending reply-delay timers, keyed by conversation. In-process only —
 // doesn't survive a restart and doesn't coordinate across replicas, which
@@ -188,10 +189,15 @@ export async function dispatchInboundToAiReply(
       .eq('id', contactId)
       .maybeSingle()
     const isInstagram = conv.channel === 'instagram'
+    const isMessenger = conv.channel === 'messenger'
     // Instagram contacts (migration 078) start as "@username" when Meta
-    // gives no profile name: that is a handle, not a name.
+    // gives no profile name: that is a handle, not a name. Messenger
+    // contacts (085) without a shared profile get a placeholder.
     const hasRealName =
-      !!contactRow?.name && contactRow.name !== contactRow.phone && !(isInstagram && contactRow.name.startsWith('@'))
+      !!contactRow?.name &&
+      contactRow.name !== contactRow.phone &&
+      !(isInstagram && contactRow.name.startsWith('@')) &&
+      !(isMessenger && contactRow.name === MESSENGER_PLACEHOLDER_NAME)
     // Module ai_qualification: name first (a WhatsApp profile name is
     // confirmed once), prequalification and guided selling.
     const qualificationCtx = contactRow ? await loadQualificationContext(db, accountId, contactId) : null
@@ -439,7 +445,7 @@ export async function dispatchInboundToAiReply(
           captured: capturedQualification,
           nameCaptured: !!customerName,
           contactName,
-          channel: isInstagram ? 'Instagram' : 'WhatsApp',
+          channel: isInstagram ? 'Instagram' : isMessenger ? 'Messenger' : 'WhatsApp',
           handoff: handoff || !text,
         })
       : null
@@ -495,7 +501,7 @@ export async function dispatchInboundToAiReply(
       const qualificationBlock = formatQualificationBlock(qualification, contactName)
       // Alerts say where the chat is: Instagram contacts have no phone,
       // so the name alone doesn't tell the team which inbox to open.
-      const alertName = isInstagram ? `${contactName} (Instagram)` : contactName
+      const alertName = withChannel(contactName, conv.channel)
       const summary = qualificationBlock ? `${baseSummary}\n\n${qualificationBlock}` : baseSummary
       // Loud on purpose: "the bot handed off and I don't know why" is the
       // hardest thing to diagnose from the outside, and `reason` says

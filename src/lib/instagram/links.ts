@@ -10,6 +10,7 @@ import { loadInstagramSettings } from './settings'
 import { chunks, IN_CHUNK, paged } from './report'
 import { rangeInstants } from '@/lib/reports/range'
 import type { DayRange } from '@/lib/bookings/ranges'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // ============================================================
 // Campaign links and QR codes (module `instagram_links`, migration 083).
@@ -265,7 +266,7 @@ export async function handleLinkArrival(
         .select('id')
         .single()
       if (error) {
-        console.error('[instagram] logging the link arrival failed:', error)
+        console.error('[instagram] logging the link arrival failed:', safeErrorSummary(error))
         return NOT_HANDLED
       }
       eventId = inserted.id as string
@@ -276,7 +277,7 @@ export async function handleLinkArrival(
           contactId: args.contactId,
           tagId: link.tag_id,
           context: { conversation_id: args.conversationId },
-        }).catch((err) => console.error('[instagram] tagging the link contact failed:', err))
+        }).catch((err) => console.error('[instagram] tagging the link contact failed:', safeErrorSummary(err)))
       }
     }
 
@@ -285,7 +286,7 @@ export async function handleLinkArrival(
     if (ran.done) await db.from('instagram_link_events').update({ replied: true }).eq('id', eventId)
     return { handled: ran.handled }
   } catch (err) {
-    console.error('[instagram] campaign link handling failed:', err)
+    console.error('[instagram] campaign link handling failed:', safeErrorSummary(err))
     return NOT_HANDLED
   }
 }
@@ -334,7 +335,7 @@ async function sendText(base: { accountId: string; conversationId: string; conta
     return true
   } catch (err) {
     // Meta may refuse a message before the person writes; it goes with their first message.
-    console.error('[instagram] sending the link welcome failed:', err)
+    console.error('[instagram] sending the link welcome failed:', safeErrorSummary(err))
     return false
   }
 }
@@ -367,7 +368,7 @@ export async function linkPromptForConversation(
     const link = await findLinkByCode(db, accountId, source.ref)
     return link ? formatLinkForAgent(link) : null
   } catch (err) {
-    console.error('[instagram] loading the campaign link failed:', err)
+    console.error('[instagram] loading the campaign link failed:', safeErrorSummary(err))
     return null
   }
 }
@@ -467,7 +468,7 @@ export async function loadLinkStats(db: SupabaseClient, accountId: string, range
     }
     return computeLinkStats(events, deals)
   } catch (err) {
-    console.error('[instagram] loading the link results failed:', err)
+    console.error('[instagram] loading the link results failed:', safeErrorSummary(err))
     return new Map()
   }
 }

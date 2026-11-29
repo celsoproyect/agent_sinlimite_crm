@@ -13,8 +13,13 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { appBaseUrl } from '@/lib/google-calendar/oauth'
+import { metaGraphVersion } from '@/lib/meta/graph'
+import { logMetaWarning } from '@/lib/meta/log'
+import type { MessagingWindow } from '@/lib/meta/window'
+import { humanReplyFields } from '@/lib/meta/window'
 
-export const IG_GRAPH_VERSION = 'v23.0'
+/** META_GRAPH_VERSION (default v27.0); was a fixed v23.0 before the App Review work. */
+export const IG_GRAPH_VERSION = metaGraphVersion()
 const GRAPH = `https://graph.instagram.com/${IG_GRAPH_VERSION}`
 const AUTH_URL = 'https://www.instagram.com/oauth/authorize'
 const TOKEN_URL = 'https://api.instagram.com/oauth/access_token'
@@ -87,6 +92,7 @@ export class InstagramApiError extends Error {
     readonly status: number,
     readonly code?: number,
     readonly subcode?: number,
+    readonly fbtraceId?: string,
   ) {
     super(message)
     this.name = 'InstagramApiError'
@@ -98,9 +104,10 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
 }
 
 function apiError(res: Response, json: Record<string, unknown>, what: string): InstagramApiError {
-  const err = (json.error ?? {}) as { message?: string; code?: number; error_subcode?: number }
+  const err = (json.error ?? {}) as { message?: string; code?: number; error_subcode?: number; fbtrace_id?: string }
   const message = err.message || (json.error_message as string) || `HTTP ${res.status}`
-  return new InstagramApiError(`Instagram ${what}: ${message}`, res.status, err.code, err.error_subcode)
+  // `what` is the Graph path (ids only, never message content).
+  return new InstagramApiError(`Instagram ${what}: ${message}`, res.status, err.code, err.error_subcode, err.fbtrace_id)
 }
 
 /** Code → short-lived token (1 hour) → long-lived token (60 days). */
@@ -209,11 +216,26 @@ export async function subscribeInstagramWebhooks(accessToken: string): Promise<v
   } catch (err) {
     // An app not yet approved for `live_comments` refuses the whole call:
     // subscribe the rest so DMs and comments keep working.
-    console.warn('[instagram] full webhook subscription refused, retrying without live_comments:', err)
+    logMetaWarning('instagram', 'full webhook subscription refused, retrying without live_comments', err)
     await graph('me/subscribed_apps', accessToken, {
       method: 'POST',
       query: { subscribed_fields: INSTAGRAM_WEBHOOK_FIELDS.filter((f) => f !== 'live_comments').join(',') },
     })
+  }
+}
+
+/**
+ * Stops this app's webhooks for the account (Canales → Desconectar),
+ * before the token is deleted. Best-effort: a token Meta already
+ * revoked can't unsubscribe, and Meta stops sending events then anyway.
+ */
+export async function unsubscribeInstagramWebhooks(accessToken: string): Promise<boolean> {
+  try {
+    await graph('me/subscribed_apps', accessToken, { method: 'DELETE' })
+    return true
+  } catch (err) {
+    logMetaWarning('instagram', 'webhook unsubscribe failed', err)
+    return false
   }
 }
 
@@ -237,7 +259,7 @@ export async function fetchInstagramUser(accessToken: string, igsid: string): Pr
       followsBusiness: typeof json.is_user_follow_business === 'boolean' ? json.is_user_follow_business : null,
     }
   } catch (err) {
-    console.warn('[instagram] user profile lookup failed:', err instanceof Error ? err.message : err)
+    logMetaWarning('instagram', 'user profile lookup failed', err)
     return null
   }
 }
@@ -253,15 +275,22 @@ export type InstagramOutbound =
   | { kind: 'text'; text: string; quickReplies?: InstagramQuickReply[] }
   | { kind: 'attachment'; type: InstagramAttachmentType; url: string }
 
-/** Sends one DM. Returns Meta's message id (`mid`). */
+/**
+ * Sends one DM. Returns Meta's message id (`mid`). `window` is set only
+ * for a person's reply from the inbox: 'human_agent' tags it HUMAN_AGENT
+ * (24 hours to 7 days after the customer's last message).
+ */
 export async function sendInstagramMessage(
   accessToken: string,
   recipient: { id: string } | { comment_id: string },
   message: InstagramOutbound,
+  opts: { window?: MessagingWindow } = {},
 ): Promise<string> {
+  const typing = opts.window ? humanReplyFields(opts.window) : {}
   const body =
     message.kind === 'text'
       ? {
+          ...typing,
           recipient,
           message: {
             text: message.text,
@@ -276,7 +305,7 @@ export async function sendInstagramMessage(
               : {}),
           },
         }
-      : { recipient, message: { attachment: { type: message.type, payload: { url: message.url } } } }
+      : { ...typing, recipient, message: { attachment: { type: message.type, payload: { url: message.url } } } }
   const json = await graph('me/messages', accessToken, { method: 'POST', body })
   return String(json.message_id ?? '')
 }
@@ -293,7 +322,7 @@ export async function sendInstagramSenderAction(
       body: { recipient: { id: igsid }, sender_action: action },
     })
   } catch (err) {
-    console.warn(`[instagram] ${action} failed:`, err instanceof Error ? err.message : err)
+    logMetaWarning('instagram', `${action} failed`, err)
   }
 }
 
@@ -347,7 +376,7 @@ export async function fetchInstagramMedia(accessToken: string, mediaId: string):
   try {
     return toMedia(await graph(mediaId, accessToken, { query: { fields: MEDIA_FIELDS } }))
   } catch (err) {
-    console.warn('[instagram] media lookup failed:', err instanceof Error ? err.message : err)
+    logMetaWarning('instagram', 'media lookup failed', err)
     return null
   }
 }

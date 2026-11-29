@@ -168,8 +168,10 @@ async function sendReminder(
   // rule's template like any WhatsApp booking.
   let conversationId = row.conversation_id
   let contactId = row.contact_id
-  if (conversationId && (await conversationChannel(admin, conversationId)) === 'instagram') {
-    if (!row.contact_phone) throw new Error('Instagram customer has no phone number for a WhatsApp reminder')
+  // Messenger (085) works the same way.
+  const channel = conversationId ? await conversationChannel(admin, conversationId) : null
+  if (channel === 'instagram' || channel === 'messenger') {
+    if (!row.contact_phone) throw new Error(`${channel === 'messenger' ? 'Messenger' : 'Instagram'} customer has no phone number for a WhatsApp reminder`)
     conversationId = null
   }
   if (!conversationId) {

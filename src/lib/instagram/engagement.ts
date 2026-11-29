@@ -7,6 +7,7 @@ import { deliverRuleContent, followGate, loadKeywordRules } from './comments'
 import { pickMessageRule, type KeywordRule } from './keywords'
 import { instagramEngineSendText } from './send'
 import { loadInstagramSettings, type InstagramSettings } from './settings'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // ============================================================
 // Phase 4 (module `instagram_engagement`, migration 082): what happens in
@@ -127,7 +128,7 @@ export async function handleEngagementInbound(
     await logEngagement(db, conn.accountId, args, hit.rule.id, trigger === 'story_replies' ? 'story_reply' : 'dm')
     return { handled: true, letAiAnswer: false }
   } catch (err) {
-    console.error('[instagram] engagement handling failed:', err)
+    console.error('[instagram] engagement handling failed:', safeErrorSummary(err))
     return NOTHING
   }
 }
@@ -149,7 +150,7 @@ export async function runRule(
       contactId: base.contactId,
       tagId: rule.tag_id,
       context: { conversation_id: base.conversationId },
-    }).catch((err) => console.error('[instagram] tagging the contact failed:', err))
+    }).catch((err) => console.error('[instagram] tagging the contact failed:', safeErrorSummary(err)))
   }
 }
 
@@ -179,6 +180,6 @@ async function logEngagement(
     source,
   })
   if (error && error.code !== '23505' && error.code !== 'PGRST204' && error.code !== '42703') {
-    console.error('[instagram] logging the story/DM rule failed:', error)
+    console.error('[instagram] logging the story/DM rule failed:', safeErrorSummary(error))
   }
 }

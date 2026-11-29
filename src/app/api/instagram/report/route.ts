@@ -4,6 +4,7 @@ import { accountModuleEnabled } from '@/lib/modules-server'
 import { instagramGuard } from '@/lib/instagram/page-api'
 import { loadPostReport } from '@/lib/instagram/report'
 import { parseReportRange } from '@/lib/reports/range'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // GET /api/instagram/report?from=&to= (module instagram_reports): the
 // funnel per post. Any member reads, like the Reports page.
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
   try {
     return NextResponse.json(await loadPostReport(supabaseAdmin(), ctx.accountId, range))
   } catch (err) {
-    console.error('[instagram] report failed:', err)
+    console.error('[instagram] report failed:', safeErrorSummary(err))
     return NextResponse.json({ error: err instanceof Error ? err.message : 'report_failed' }, { status: 500 })
   }
 }

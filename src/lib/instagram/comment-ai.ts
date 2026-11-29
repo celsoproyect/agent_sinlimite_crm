@@ -7,6 +7,7 @@ import { logAiUsage } from '@/lib/ai/usage'
 import { VOICE_RULES } from '@/lib/ai/defaults'
 import { COMMENT_CATEGORIES, type CommentCategory } from './settings'
 import { offerPromptLines, type PostOffer } from './offers'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // ============================================================
 // Phase 3 (module `instagram_ai_comments`): the AI reads a comment no
@@ -139,7 +140,7 @@ export async function classifyComment(
     })
     return parseCommentVerdict(text)
   } catch (err) {
-    console.error('[instagram] classifying the comment failed:', err)
+    console.error('[instagram] classifying the comment failed:', safeErrorSummary(err))
     return null
   }
 }

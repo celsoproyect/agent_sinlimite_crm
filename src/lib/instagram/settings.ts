@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { safeErrorSummary } from '@/lib/meta/log'
 
 // ============================================================
 // accounts.instagram_settings (migration 082): what the AI does with
@@ -164,7 +165,7 @@ export function profileChanged(a: InstagramSettings, b: InstagramSettings): bool
 export async function loadInstagramSettings(db: SupabaseClient, accountId: string): Promise<InstagramSettings> {
   const { data, error } = await db.from('accounts').select('instagram_settings').eq('id', accountId).maybeSingle()
   if (error) {
-    if (error.code !== '42703') console.error('[instagram] loading the settings failed:', error)
+    if (error.code !== '42703') console.error('[instagram] loading the settings failed:', safeErrorSummary(error))
     return normalizeInstagramSettings(null)
   }
   return normalizeInstagramSettings(data?.instagram_settings)

@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SettingsPanelHead } from '@/components/settings/settings-panel-head';
+import { PermissionsExplainer } from './permissions-explainer';
 
 interface InstagramStatus {
   configured: boolean;
@@ -28,6 +29,7 @@ interface InstagramStatus {
   profilePictureUrl: string | null;
   aiEnabled: boolean;
   tokenExpiresAt: string | null;
+  permissions?: string[];
   redirectUri: string;
   webhookUrl: string;
 }
@@ -201,6 +203,10 @@ export function InstagramSettings() {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {status.permissions && status.permissions.length > 0 && (
+        <PermissionsExplainer permissions={status.permissions} />
       )}
 
       <Card>

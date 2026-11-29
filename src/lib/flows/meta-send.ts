@@ -26,6 +26,12 @@ import {
   instagramEngineSendText,
   instagramMarkRead,
 } from '@/lib/instagram/send'
+import {
+  messengerEngineSendChoices,
+  messengerEngineSendMedia,
+  messengerEngineSendText,
+  messengerMarkRead,
+} from '@/lib/messenger/send'
 
 // ------------------------------------------------------------
 // Flows-side Meta sender (interactive variants).
@@ -132,8 +138,13 @@ export async function engineMarkRead(
   args: { accountId: string; conversationId: string; typing?: boolean },
 ): Promise<void> {
   try {
-    if ((await conversationChannel(db, args.conversationId)) === 'instagram') {
+    const channel = await conversationChannel(db, args.conversationId)
+    if (channel === 'instagram') {
       await instagramMarkRead(db, args)
+      return
+    }
+    if (channel === 'messenger') {
+      await messengerMarkRead(db, args)
       return
     }
     const { data: last } = await db
@@ -203,10 +214,11 @@ export async function engineSendText(
 ): Promise<{ whatsapp_message_id: string }> {
   const db = supabaseAdmin()
 
-  // Instagram conversations (migration 078) go out as Instagram DMs.
-  if ((await conversationChannel(db, args.conversationId)) === 'instagram') {
-    return instagramEngineSendText(args)
-  }
+  // Instagram conversations (migration 078) go out as Instagram DMs,
+  // Messenger ones (085) from the Facebook Page.
+  const channel = await conversationChannel(db, args.conversationId)
+  if (channel === 'instagram') return instagramEngineSendText(args)
+  if (channel === 'messenger') return messengerEngineSendText(args)
 
   const contact = await loadSendableContact(db, args.contactId, args.accountId)
 
@@ -292,9 +304,9 @@ export async function engineSendMedia(
 ): Promise<{ whatsapp_message_id: string }> {
   const db = supabaseAdmin()
 
-  if ((await conversationChannel(db, args.conversationId)) === 'instagram') {
-    return instagramEngineSendMedia(args)
-  }
+  const channel = await conversationChannel(db, args.conversationId)
+  if (channel === 'instagram') return instagramEngineSendMedia(args)
+  if (channel === 'messenger') return messengerEngineSendMedia(args)
 
   const contact = await loadSendableContact(db, args.contactId, args.accountId)
 
@@ -420,9 +432,10 @@ async function sendInteractiveViaMeta(
 ): Promise<{ whatsapp_message_id: string }> {
   const db = supabaseAdmin()
 
-  // Instagram has no buttons or lists: they go as quick replies.
-  if ((await conversationChannel(db, input.conversationId)) === 'instagram') {
-    return instagramEngineSendChoices({
+  // Instagram and Messenger have no WhatsApp buttons or lists: they go as quick replies.
+  const channel = await conversationChannel(db, input.conversationId)
+  if (channel === 'instagram' || channel === 'messenger') {
+    return (channel === 'messenger' ? messengerEngineSendChoices : instagramEngineSendChoices)({
       ...input,
       buttons: input.kind === 'buttons' ? input.buttons : undefined,
       sections: input.kind === 'list' ? input.sections : undefined,
