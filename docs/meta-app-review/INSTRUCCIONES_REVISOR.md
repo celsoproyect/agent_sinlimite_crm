@@ -12,7 +12,7 @@ Paste this into App Review → "Instructions for reviewers". Replace `<PASSWORD>
 - Email: `reviewer@agentesinlimite.com`
 - Password: `<PASSWORD>`
 
-The account "Demo Reviewer – Agentes Sin Límite" has the Instagram and Messenger channels enabled and **no Meta account connected**. Please connect your own test accounts as described below. To switch the interface to English, use the language selector in the top bar.
+The account "Demo Reviewer – Agentes Sin Límite" has the Instagram and Messenger channels and the comment automation for both enabled, and **no Meta account connected**. Please connect your own test accounts as described below. To switch the interface to English, use the language selector in the top bar.
 
 ### 2. Instagram (instagram_business_basic, instagram_business_manage_messages, instagram_business_manage_comments)
 
@@ -20,14 +20,35 @@ The account "Demo Reviewer – Agentes Sin Límite" has the Instagram and Messen
 2. Click **Connect Instagram** and log in with an Instagram professional (business or creator) test account. The card then shows the connected @username and picture.
 3. Open **Instagram** in the left menu → **Posts** to see the account's posts.
 4. **Messages:** from a second Instagram account, send a DM to the connected account. The conversation appears in **Messages** with an Instagram badge, and the AI agent replies. Type a reply yourself from the composer: it is delivered, and the banner above the chat shows "AI assistant is paused here" ("Resume AI" turns it back on).
-5. **Comments:** in **Instagram → Keywords**, create a rule (for example keyword `price`, a public reply and a private message) and switch it on. Comment `price` on one of the connected account's posts from the second account: you get the public reply and the private message. The comment and the actions taken show up in **Instagram → Comments**.
+5. **Comments (keyword rule → one private reply):**
+   1. Open **Instagram → Keywords → New rule** and fill it in:
+      - **Channel:** Instagram;
+      - turn **All posts** off and tap one of the connected account's posts;
+      - **Keywords:** `price`;
+      - **Public replies:** `Done, {{username}}! Check your DMs`;
+      - **Send a button first:** on, with button text `Send me the prices`;
+      - **Content:** `Here's our price list`, plus a link and, optionally, a small PDF.
+      Save it and switch it on.
+   2. From the second Instagram account, comment `price` on that post. You get the public reply and **exactly one** private message with the button. Nothing else arrives until you act.
+   3. Tap the button (or reply to the message): the text, the link and the PDF arrive.
+   4. The conversation appears in **Messages**, and the comment shows up in **Instagram → Comments** with the rule and the status "delivered". Commenting from the connected account itself does nothing, and so does a comment older than 7 days.
 
-### 3. Facebook Messenger (pages_show_list, business_management, pages_manage_metadata, pages_messaging)
+### 3. Facebook Messenger and Page comments (pages_show_list, business_management, pages_manage_metadata, pages_messaging, pages_read_engagement, pages_manage_engagement)
 
 1. In **Channels**, find the **Facebook Messenger** card (it lists each permission and why) and click **Connect with Facebook**.
 2. Complete Facebook Login for Business and grant access to a test Page. If you manage several Pages, the CRM asks you to pick one (**Connect this one**). The card then shows the Page's name and picture. At that moment the CRM subscribes the Page to our webhook (`pages_manage_metadata`).
 3. From another Facebook account with a role in the app, message the Page in Messenger. The conversation appears in **Messages** with a Messenger badge, and the AI agent replies (you'll see "seen" and "typing…" first).
 4. Reply yourself from the inbox: the message is delivered and the AI pauses on that conversation.
+5. **Page comments (keyword rule → one private reply):**
+   1. Publish a post on the test Page, for example "New prices – comment PRICE".
+   2. In **Instagram → Posts**, press **Sync**: the Page's posts appear with a blue **Facebook** badge (`pages_read_engagement`).
+   3. In **Keywords → New rule**, set **Channel** to **Facebook**, pick that post, use the keyword `price` and turn on the button, as in step 2.5.
+   4. Optionally, turn on **Also reply publicly on Facebook** (off by default, `pages_manage_engagement`). Save and switch the rule on.
+   5. From another Facebook account with a role in the app, comment `price` on the post. If you turned it on, the Page replies publicly under the comment. The commenter gets **exactly one** Messenger message from the Page with the button (`pages_messaging`, private reply with `recipient.comment_id`).
+   6. Tap the button: the text, the link and the PDF arrive in Messenger.
+   7. The conversation appears in **Messages** with a Messenger badge, and the comment in **Instagram → Comments**, marked Facebook.
+
+   Only new comments trigger a rule. Edits, deletions, reactions and the Page's own comments are ignored.
 
 ### 4. Human Agent
 
