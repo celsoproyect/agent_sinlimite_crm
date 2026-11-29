@@ -11,7 +11,7 @@ import {
   type InstagramProfile,
 } from '@/lib/instagram/api'
 import { isMissingTable } from '@/lib/instagram/connection'
-import { cancelScheduledInstagramPurge } from '@/lib/instagram/data-deletion'
+import { cancelScheduledInstagramPurge, purgeBeforeSwitchingAccount, purgeInstagramData } from '@/lib/instagram/data-deletion'
 import { safeErrorSummary } from '@/lib/meta/log'
 
 // Instagram redirects here after consent: code → long-lived token, the
@@ -55,6 +55,27 @@ export async function GET(request: Request) {
     .maybeSingle()
   if (ownerErr && isMissingTable(ownerErr)) return back('migration')
   if (owner && owner.account_id !== state.accountId) return back('in_use')
+
+  // Another Instagram account than before: its posts, comments,
+  // conversations and contacts go now, so they never mix with the new
+  // account's (and the purge scheduled at disconnect can't hit them).
+  const { data: current } = await db
+    .from('instagram_connections')
+    .select('ig_user_id')
+    .eq('account_id', state.accountId)
+    .maybeSingle()
+  try {
+    await purgeBeforeSwitchingAccount(db, {
+      platform: 'instagram',
+      accountId: state.accountId,
+      newId: profile.igUserId,
+      previousId: (current?.ig_user_id as string | undefined) ?? null,
+      purge: purgeInstagramData,
+    })
+  } catch (err) {
+    console.error('[instagram] purging the previous account failed:', err instanceof Error ? err.message : err)
+    return back('error')
+  }
 
   try {
     await subscribeInstagramWebhooks(token.accessToken)

@@ -95,8 +95,11 @@ export async function GET() {
     }
   }
   if (resync) posts = await postsQuery()
+  // Only the connected account's/Page's posts: after "Desconectar" the old
+  // ones wait for their purge but never show (connecting another account
+  // purges them at once, see purgeBeforeSwitchingAccount).
   const visiblePosts = ((posts.data ?? []) as Record<string, unknown>[]).filter((p) =>
-    channelOf(p) === 'facebook' ? facebookOn : instagramOn,
+    channelOf(p) === 'facebook' ? !!fbConn : !!conn,
   )
 
   const [rules, catalog, tags, automations, ruleColumns, settingsRow] = await Promise.all([

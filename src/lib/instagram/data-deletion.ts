@@ -225,6 +225,57 @@ export async function cancelScheduledInstagramPurge(db: SupabaseClient, accountI
   if (error && !isMissingSchema(error)) console.error('[instagram] cancelling the purge failed:', error.message)
 }
 
+/**
+ * Connecting a DIFFERENT Instagram account (or Facebook Page) than the one
+ * this CRM account had: what came from the previous one is purged NOW,
+ * before the new connection is saved. Rows carry no Instagram/Page id, so
+ * otherwise the old posts and reels keep showing next to the new ones,
+ * and the purge scheduled at disconnect (30 days) would later wipe the
+ * new account's data too. Pending deletion requests also run now (they are
+ * never undone by reconnecting). Reconnecting the same account keeps its
+ * history. Throws when the purge fails, so the caller refuses to connect
+ * instead of mixing both accounts' data.
+ */
+export async function purgeBeforeSwitchingAccount(
+  db: SupabaseClient,
+  opts: {
+    platform: 'instagram' | 'messenger'
+    accountId: string
+    /** The Instagram user id / Page id being connected. */
+    newId: string
+    /** The id saved in the current connection row, if any. */
+    previousId: string | null
+    purge: (db: SupabaseClient, accountId: string) => Promise<unknown>
+  },
+): Promise<boolean> {
+  const { platform, accountId, newId, previousId } = opts
+  const pending = await db
+    .from('meta_data_deletions')
+    .select('id, platform_user_id, reason')
+    .eq('account_id', accountId)
+    .eq('platform', platform)
+    .eq('status', 'scheduled')
+  if (pending.error && !isMissingSchema(pending.error)) {
+    throw new Error(`meta_data_deletions: ${pending.error.message ?? pending.error.code}`)
+  }
+  const due = (pending.data ?? []).filter((r) => r.platform_user_id !== newId || r.reason === 'deletion_request')
+  const switching = !!previousId && previousId !== newId
+  if (!switching && due.length === 0) return false
+
+  const counts = await opts.purge(db, accountId)
+  if (due.length) {
+    await db
+      .from('meta_data_deletions')
+      .update({
+        status: 'completed',
+        completed_at: new Date().toISOString(),
+        details: { ...(counts as Record<string, unknown>), note: 'other_account_connected' },
+      })
+      .in('id', due.map((r) => r.id as string))
+  }
+  return true
+}
+
 export async function loadDeletionStatus(db: SupabaseClient, code: string): Promise<DeletionRecord | null> {
   const { data, error } = await db
     .from('meta_data_deletions')

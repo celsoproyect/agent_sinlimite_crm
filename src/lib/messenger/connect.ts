@@ -3,7 +3,8 @@ import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { logMetaError } from '@/lib/meta/log'
 import { subscribeMessengerPage, type FacebookPage } from './api'
 import { isMissingTable } from './connection'
-import { cancelScheduledMessengerPurge } from './data-deletion'
+import { cancelScheduledMessengerPurge, purgeMessengerData } from './data-deletion'
+import { purgeBeforeSwitchingAccount } from '@/lib/instagram/data-deletion'
 
 // ============================================================
 // Connecting a Facebook Page (Canales → Facebook Messenger). Shared by
@@ -39,6 +40,27 @@ export async function connectMessengerPage(
     // Without the subscription no message would ever arrive: refuse to
     // show "connected" for a Page that can't receive.
     logMetaError('messenger', 'page subscription failed', err)
+    return 'error'
+  }
+
+  // Another Page than before: what came from the previous one goes now,
+  // so its posts and chats never mix with the new Page's (and the purge
+  // scheduled at disconnect can't hit the new Page's data).
+  const { data: current } = await db
+    .from('messenger_connections')
+    .select('page_id')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  try {
+    await purgeBeforeSwitchingAccount(db, {
+      platform: 'messenger',
+      accountId,
+      newId: page.id,
+      previousId: (current?.page_id as string | undefined) ?? null,
+      purge: purgeMessengerData,
+    })
+  } catch (err) {
+    console.error('[messenger] purging the previous Page failed:', err instanceof Error ? err.message : err)
     return 'error'
   }
 
