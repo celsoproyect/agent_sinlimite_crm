@@ -9,7 +9,7 @@ Las secciones siguen el orden en que se configura. Los nombres de los menús son
 
 ## 0. Antes de empezar (en el CRM y el servidor)
 
-1. **Migración 085**: pega `supabase/migrations/085_messenger.sql` en el SQL Editor de Supabase. La 084 ya está aplicada.
+1. **Migraciones 085 y 086**: pega `supabase/migrations/085_messenger.sql` y luego `supabase/migrations/086_facebook_comments.sql` en el SQL Editor de Supabase. La 084 ya está aplicada. Sin la 086, los comentarios de Facebook se ignoran.
 2. **Variables en Dokploy** (ver `.env.example`; `docker-compose.yml` ya las reenvía):
 
    | Variable | Valor |
@@ -25,7 +25,8 @@ Las secciones siguen el orden en que se configura. Los nombres de los menús son
    | `NEXT_PUBLIC_SITE_URL` | `https://app.crm.agentesinlimite.com` |
 
 3. **Despliega** la rama cuando la apruebes (este trabajo no hizo deploy ni merge).
-4. **Módulos**: en Super admin → Módulos, enciende `Instagram` y `Facebook Messenger` en la cuenta demo del revisor. El script `scripts/seed-meta-reviewer.mjs` ya los enciende.
+4. **Módulos**: en Super admin → Módulos, enciende `Instagram`, `Comentarios de Instagram`, `Facebook Messenger` y **`Comentarios de Facebook`** (`facebook_comments`, nuevo, apagado por defecto) en la cuenta demo del revisor. El script `scripts/seed-meta-reviewer.mjs` ya los enciende todos (si lo ejecutaste antes de este cambio, ejecútalo de nuevo o enciende `facebook_comments` a mano).
+5. No hay variables de entorno nuevas para los comentarios de Facebook: usan las mismas de Messenger.
 
 ## 1. Configuración de la app → Básica
 
@@ -71,8 +72,11 @@ Panel → Productos → Inicio de sesión con Facebook para empresas.
 1. **Configuraciones → Crear configuración**:
    - Tipo de token: **Token de acceso de usuario**.
    - Activos: **Páginas**.
-   - Permisos: `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `business_management`.
-   - Copia el **ID de configuración** a `META_FB_LOGIN_CONFIG_ID`. Sin él, el CRM pide esos mismos permisos como `scope` clásico.
+   - Permisos: `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `pages_read_engagement`, `pages_manage_engagement`, `business_management`.
+     - `pages_read_engagement`: leer las publicaciones de la página y los comentarios nuevos (para aplicar las reglas de palabras clave).
+     - `pages_manage_engagement`: publicar la respuesta pública opcional debajo de un comentario (`POST /{comment-id}/comments`).
+   - Si la configuración ya existía, **edítala y agrega los dos permisos nuevos**; el ID no cambia.
+   - Copia el **ID de configuración** a `META_FB_LOGIN_CONFIG_ID`. Sin él, el CRM pide esos mismos seis permisos como `scope` clásico.
 2. **Configuración**:
    - URI de redireccionamiento de OAuth válidos: `https://app.crm.agentesinlimite.com/api/integrations/messenger/callback`
    - Inicio de sesión de OAuth web y de cliente: activados. Modo estricto para URI de redireccionamiento: activado.
@@ -86,8 +90,8 @@ Panel → Casos de uso → "Interactuar con los clientes en Messenger de Meta" �
 1. **Webhooks** (objeto `page`):
    - URL de devolución de llamada: `https://app.crm.agentesinlimite.com/api/messenger/webhook`
    - Token de verificación: el valor de `META_WEBHOOK_VERIFY_TOKEN`
-   - Campos: `messages`, `messaging_postbacks`, `message_echoes`, `message_reads`, `messaging_referrals`. No hace falta `feed`: el CRM no lee publicaciones de la página.
-2. No generes tokens de página a mano: el CRM obtiene el de cada página al conectar y suscribe la página (`/{page-id}/subscribed_apps`).
+   - Campos: `messages`, `messaging_postbacks`, `message_echoes`, `message_reads`, `messaging_referrals` y **`feed`**. `feed` trae los comentarios nuevos de las publicaciones de la página; el CRM solo procesa `item = comment` con `verb = add` e ignora ediciones, borrados, reacciones y los comentarios de la propia página.
+2. No generes tokens de página a mano: el CRM obtiene el de cada página al conectar y suscribe la página a esos campos (`POST /{page-id}/subscribed_apps`, incluido `feed`). **Las páginas conectadas antes de este cambio deben desconectarse y volver a conectarse** para que se suscriban a `feed` y el token traiga los permisos nuevos. Si Meta rechaza `feed`, la bandeja de Messenger se conecta igual, sin comentarios.
 3. Recomendado: Configuración de la app → Avanzada → **"Requerir la clave secreta de la app"** activado. El CRM envía `appsecret_proof` en todas las llamadas de Messenger.
 
 ## 5. Cuentas y roles de prueba
@@ -105,15 +109,17 @@ Panel → Revisión de la app → Permisos y funciones. Solicita **acceso avanza
 |---|---|---|
 | `instagram_business_basic` | Mostrar la cuenta conectada y sus publicaciones | IG-1 |
 | `instagram_business_manage_messages` | DMs en la bandeja, respuestas de la IA y del equipo | IG-2 |
-| `instagram_business_manage_comments` | Responder u ocultar comentarios según reglas | IG-3 |
+| `instagram_business_manage_comments` | Responder comentarios por palabra clave (respuesta pública y una respuesta privada) | IG-3 |
 | `pages_show_list` | Elegir la página a conectar | FB-1 |
 | `pages_manage_metadata` | Suscribir la página al webhook | FB-1 |
 | `business_management` | Encontrar páginas del portafolio comercial | FB-1 |
-| `pages_messaging` | Mensajes de Messenger en la bandeja y respuestas | FB-2 |
+| `pages_messaging` | Mensajes de Messenger en la bandeja y respuestas; respuesta privada a un comentario por palabra clave | FB-2, FB-3 |
+| `pages_read_engagement` | Leer las publicaciones y los comentarios nuevos de la página para aplicar las reglas | FB-3 |
+| `pages_manage_engagement` | Respuesta pública opcional debajo del comentario | FB-3 |
 | **Human Agent** (función) | Respuesta de una persona entre 24 h y 7 días | HA-1 |
 
 Opcional: **Business Asset User Profile Access** (nombre y foto del cliente de Messenger). Sin ese acceso el contacto queda como "Cliente de Messenger" hasta que el agente pregunte el nombre. No se pidió en esta entrega.
 
 En "Instrucciones para el revisor" pega el contenido de `INSTRUCCIONES_REVISOR.md` con el correo y la contraseña reales de la cuenta demo. La contraseña solo va en el formulario de Meta, nunca en el repositorio.
 
-Cuando lo aprueben: cambia la app a **modo en vivo** y, desde Super admin → Módulos, enciende Messenger e Instagram en las cuentas de los clientes que lo contraten.
+Cuando lo aprueben: cambia la app a **modo en vivo** y, desde Super admin → Módulos, enciende Messenger, Instagram y, si lo contratan, Comentarios de Facebook en las cuentas de los clientes.

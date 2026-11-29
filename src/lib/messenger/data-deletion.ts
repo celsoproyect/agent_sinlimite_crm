@@ -160,13 +160,16 @@ function ignoreMissing(label: string, error: { code?: string; message?: string }
 export interface MessengerPurgeCounts {
   conversations: number
   files: number
+  /** Facebook Page comments and posts logged by the keyword rules (086). */
+  comments: number
+  posts: number
   contactsDeleted: number
   contactsCleared: number
 }
 
 /** Deletes everything this account received from Messenger. Throws on a real failure. */
 export async function purgeMessengerData(db: SupabaseClient, accountId: string): Promise<MessengerPurgeCounts> {
-  const counts: MessengerPurgeCounts = { conversations: 0, files: 0, contactsDeleted: 0, contactsCleared: 0 }
+  const counts: MessengerPurgeCounts = { conversations: 0, files: 0, comments: 0, posts: 0, contactsDeleted: 0, contactsCleared: 0 }
 
   for (;;) {
     const { data, error } = await db
@@ -198,6 +201,12 @@ export async function purgeMessengerData(db: SupabaseClient, accountId: string):
     if (delErr) break
     counts.conversations += ids.length
   }
+
+  // Facebook Page comments and posts (086): what people wrote under the
+  // Page's posts, with their names.
+  const { deleteChannelRows } = await import('@/lib/instagram/data-deletion')
+  counts.comments = await deleteChannelRows(db, 'instagram_comments', accountId, 'facebook')
+  counts.posts = await deleteChannelRows(db, 'instagram_posts', accountId, 'facebook')
 
   // Contacts that came from Messenger: deleted unless the business also
   // reaches them another way (phone, email, Instagram, bookings, chats).

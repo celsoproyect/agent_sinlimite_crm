@@ -15,6 +15,8 @@ export interface InstagramPost {
   media_url: string | null;
   thumbnail_url: string | null;
   posted_at: string | null;
+  /** Migration 086: 'facebook' for a Facebook Page post (missing = Instagram). */
+  channel?: "instagram" | "facebook";
   /** Migration 082: the post's offer and its AI switch. */
   offer_text?: string | null;
   offer_link_url?: string | null;
@@ -42,6 +44,8 @@ export interface InstagramCommentRow {
   /** Migration 082. */
   ai_category?: string | null;
   source?: string | null;
+  /** Migration 086. */
+  channel?: "instagram" | "facebook";
 }
 
 /** GET /api/instagram/posts. */
@@ -53,6 +57,10 @@ export interface InstagramPageData {
   v3?: boolean;
   settings?: InstagramSettings;
   connected: boolean;
+  /** The `instagram` module (false = the page is open for Facebook Page comments only). */
+  instagramEnabled?: boolean;
+  /** Facebook Page comment rules (module `facebook_comments` + `messenger`, migration 086). */
+  facebook?: { enabled: boolean; connected: boolean; pageName: string | null; migrated: boolean };
   username?: string | null;
   syncError?: string | null;
   posts: InstagramPost[];
@@ -107,6 +115,7 @@ export function postLabel(p: InstagramPost | undefined, t: InstagramT): string {
 
 const KNOWN_ERRORS = new Set([
   "needs_migration",
+  "channels_required",
   "module_disabled",
   "not_connected",
   "keyword_conflict",
@@ -140,4 +149,14 @@ export async function apiErrorText(res: Response, t: InstagramT): Promise<string
   if (KNOWN_ERRORS.has(code)) return t(`errors.${code}`);
   if (res.status === 403) return t("errors.forbidden");
   return code || t("errors.generic");
+}
+
+/** Which channel a post is on (rows before 086 are Instagram). */
+export function postChannel(p: Pick<InstagramPost, "channel">): "instagram" | "facebook" {
+  return p.channel === "facebook" ? "facebook" : "instagram";
+}
+
+/** Facebook Page comment rules can be set up on this page (module on + migration 086). */
+export function facebookRulesAvailable(data: Pick<InstagramPageData, "facebook">): boolean {
+  return !!data.facebook?.enabled && !!data.facebook.migrated;
 }

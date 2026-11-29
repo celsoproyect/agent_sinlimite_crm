@@ -43,6 +43,7 @@ const MODULES = {
   instagram_reports: true,
   instagram_links: true,
   messenger: true,
+  facebook_comments: true,
 }
 
 // Clearly fake, marked is_sample so "Quitar ejemplos" removes them.

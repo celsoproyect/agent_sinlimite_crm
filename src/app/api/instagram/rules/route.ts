@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { keywordConflicts, normalizeRule } from '@/lib/instagram/keywords'
-import { instagramDbError, instagramGuard, parseRuleInput } from '@/lib/instagram/page-api'
+import { instagramDbError, commentRulesGuard, parseRuleInput } from '@/lib/instagram/page-api'
 
 // Create a keyword rule (admins). The same keyword twice in one scope
 // (the same post, or both general) answers 409 keyword_conflict.
 export async function POST(request: Request) {
-  const guard = await instagramGuard('admin')
+  const guard = await commentRulesGuard('admin')
   if ('response' in guard) return guard.response
   const { ctx } = guard
 

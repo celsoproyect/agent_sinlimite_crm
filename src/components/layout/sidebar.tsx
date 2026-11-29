@@ -39,7 +39,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
-import { isModuleEnabled, isModuleKey } from "@/lib/modules";
+import { commentRulesPageOn, isModuleEnabled, isModuleKey } from "@/lib/modules";
 
 // Per-role chip metadata used in the sidebar's account strip + the
 // Members tab roster. Keeping this near both consumers in a single
@@ -194,6 +194,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       items: section.items.filter((item) => {
         if (item.adminOnly && !canEditSettings) return false;
         const key = item.href.slice(1);
+        // /instagram also opens with Facebook Page comment rules only (086).
+        if (key === "instagram") return commentRulesPageOn(account?.enabled_modules);
         if (!isModuleKey(key)) return true;
         return isModuleEnabled(account?.enabled_modules, key);
       }),

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { isModuleEnabled, type ModuleKey } from "@/lib/modules";
+import { isModuleEnabled, type EnabledModules, type ModuleKey } from "@/lib/modules";
 
 /**
  * Client-side gate for a togglable sidebar module (migration 048).
@@ -16,10 +16,11 @@ import { isModuleEnabled, type ModuleKey } from "@/lib/modules";
  * `ready` is false (the redirect is in flight) — see the ten pages
  * under MODULE_KEYS for the exact pattern.
  */
-export function useModuleGate(moduleKey: ModuleKey) {
+export function useModuleGate(moduleKey: ModuleKey, isOn?: (modules: EnabledModules | null | undefined) => boolean) {
   const router = useRouter();
   const { account, profileLoading } = useAuth();
-  const enabled = isModuleEnabled(account?.enabled_modules, moduleKey);
+  // `isOn` for a page that more than one module opens (/instagram, 086).
+  const enabled = isOn ? isOn(account?.enabled_modules) : isModuleEnabled(account?.enabled_modules, moduleKey);
 
   useEffect(() => {
     if (!profileLoading && !enabled) {

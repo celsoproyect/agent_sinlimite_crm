@@ -26,6 +26,7 @@ import {
   pickPublicReply,
   pickRule,
   ruleButtonPayload,
+  rulesForChannel,
   ruleContentText,
   threadReplyText,
   type KeywordRule,
@@ -33,6 +34,12 @@ import {
 import { instagramEngineSendChoices, instagramEngineSendMedia, instagramEngineSendText, rememberSentMid } from './send'
 import type { InstagramComment } from './webhook'
 import { safeErrorSummary } from '@/lib/meta/log'
+import {
+  canStillReplyPrivately,
+  EXPIRED_PRIVATE_REPLY_ERROR,
+  isMetaRefusal,
+  PRIVATE_REPLY_WINDOW_MS,
+} from '@/lib/comments/private-reply'
 
 // ============================================================
 // Instagram comments (phase 2, migration 079, feature module
@@ -52,8 +59,6 @@ import { safeErrorSummary } from '@/lib/meta/log'
 
 /** Opening text when a rule has a button but no opening of its own. */
 export const DEFAULT_DM_OPENING = '¡Hola! 👋 Gracias por tu comentario. Toca el botón y te envío la información por aquí.'
-/** Meta allows a private reply up to 7 days after the comment. */
-const PRIVATE_REPLY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 /** Button of a "follow first" rule that has no label of its own. */
 export const DEFAULT_FOLLOW_BUTTON = 'Ya te sigo ✅'
 const HOUR_MS = 60 * 60 * 1000
@@ -208,7 +213,8 @@ async function processComment(
   const logId = claimed.id as string
 
   const post = comment.mediaId ? await ensurePost(db, conn, comment.mediaId).catch(() => null) : null
-  const rules = await loadKeywordRules(db, conn.accountId)
+  // Only the rules that answer on Instagram (086 adds Facebook Page rules).
+  const rules = rulesForChannel(await loadKeywordRules(db, conn.accountId), 'instagram')
   const hit = pickRule(rules, { mediaId: comment.mediaId, text: comment.text })
   const sourcePatch = comment.source === 'live' ? { source: 'live' } : {}
   if (!hit) {
@@ -232,7 +238,11 @@ async function processComment(
   }
 
   // 2. The private DM, once per person per rule unless the rule allows repeats.
-  if (rule.once_per_user && (await alreadyMessaged(db, conn.accountId, rule.id, comment.igsid, logId))) {
+  if (!canStillReplyPrivately(comment.createdAt)) {
+    // Meta's 7 days (e.g. a webhook redelivered very late): no DM at all.
+    patch.dm_status = 'expired'
+    patch.dm_error = EXPIRED_PRIVATE_REPLY_ERROR
+  } else if (rule.once_per_user && (await alreadyMessaged(db, conn.accountId, rule.id, comment.igsid, logId))) {
     patch.dm_status = 'repeat'
   } else if ((await dmBudgetLeft(db, conn.accountId, ctx.settings.dm_hourly_limit)) <= 0) {
     // Over the hourly DM limit: the queue sends it later (phase 5).
@@ -513,9 +523,12 @@ async function sendRuleDm(
       quickReplies: reply.button ? [reply.button] : undefined,
     })
   } catch (err) {
-    // A button that Meta refuses: send the content itself instead.
+    // A button that Meta refuses: send the content itself instead. Only
+    // when Meta answered with a refusal (4xx), so nothing reached the
+    // person and this is still the one private reply. A timeout or a
+    // network error may have delivered the first one: no second message.
     const content = toInstagramText(ruleContentText(rule))
-    if (!reply.button || !content) return { dm_status: 'failed', dm_error: err instanceof Error ? err.message : String(err) }
+    if (!reply.button || !content || !isMetaRefusal(err)) return { dm_status: 'failed', dm_error: err instanceof Error ? err.message : String(err) }
     try {
       result = await sendInstagramPrivateReply(conn.accessToken, ctx.commentId, { kind: 'text', text: content.slice(0, 1000) })
       sentText = content
@@ -572,22 +585,26 @@ export async function deliverPendingRuleContent(
     followGateText?: string
   },
 ): Promise<boolean> {
+  // `*` (not `channel`) so this keeps working before migration 086; a
+  // Facebook Page comment's pending button is delivered on Messenger.
   let query = db
     .from('instagram_comments')
-    .select('id, rule_id, created_at')
+    .select('*')
     .eq('account_id', args.accountId)
     .eq('igsid', args.igsid)
     .eq('dm_status', 'awaiting_tap')
     .gte('created_at', new Date(Date.now() - PRIVATE_REPLY_WINDOW_MS).toISOString())
     .order('created_at', { ascending: false })
-    .limit(1)
+    .limit(5)
   if (args.tappedRuleId) query = query.eq('rule_id', args.tappedRuleId)
   const { data: pendingRows, error } = await query
   if (error) {
     if (!isMissingTable(error)) console.error('[instagram] pending rule lookup failed:', safeErrorSummary(error))
     return false
   }
-  const pending = pendingRows?.[0] as { id: string; rule_id: string | null } | undefined
+  const pending = ((pendingRows ?? []) as { id: string; rule_id: string | null; channel?: string | null }[]).find(
+    (r) => (r.channel ?? 'instagram') === 'instagram',
+  )
   const ruleId = args.tappedRuleId ?? pending?.rule_id ?? null
   if (!ruleId) return false
 
@@ -598,7 +615,8 @@ export async function deliverPendingRuleContent(
     .eq('account_id', args.accountId)
     .maybeSingle()
   const rule = ruleRow ? normalizeRule(ruleRow as Record<string, unknown>) : null
-  if (!rule) return false
+  // A Facebook-only rule (086) is never delivered on Instagram.
+  if (!rule || !rule.channels.includes('instagram')) return false
 
   const base = { accountId: args.accountId, conversationId: args.conversationId, contactId: args.contactId }
   // "Follow me to get it" (082): not a follower yet → ask again, same button.
@@ -648,6 +666,21 @@ export async function followGate(
   return true
 }
 
+type RuleBase = { accountId: string; conversationId: string; contactId: string }
+
+/** How a rule's content reaches the person: Instagram DMs or Messenger (086). */
+export interface RuleSenders {
+  label: string
+  text: (args: RuleBase & { text: string }) => Promise<unknown>
+  media: (args: RuleBase & { kind: 'image' | 'document'; link: string; caption?: string }) => Promise<unknown>
+}
+
+const INSTAGRAM_SENDERS: RuleSenders = {
+  label: 'instagram',
+  text: instagramEngineSendText,
+  media: instagramEngineSendMedia,
+}
+
 /**
  * A rule's content in an open conversation: the catalog item, the file,
  * the text and link, then the automation it starts.
@@ -655,8 +688,10 @@ export async function followGate(
 export async function deliverRuleContent(
   db: SupabaseClient,
   rule: KeywordRule,
-  base: { accountId: string; conversationId: string; contactId: string },
+  base: RuleBase,
+  senders: RuleSenders = INSTAGRAM_SENDERS,
 ): Promise<void> {
+  const tag = `[${senders.label}]`
   if (rule.catalog_item_id) {
     const { data: item } = await db
       .from('ai_attachments')
@@ -665,31 +700,31 @@ export async function deliverRuleContent(
       .eq('account_id', base.accountId)
       .maybeSingle()
     if (item?.media_url) {
-      await instagramEngineSendMedia({
+      await senders.media({
         ...base,
         kind: item.kind === 'document' ? 'document' : 'image',
         link: item.media_url as string,
         caption: (item.name as string) || undefined,
-      }).catch((err) => console.error('[instagram] sending the rule catalog item failed:', safeErrorSummary(err)))
+      }).catch((err) => console.error(`${tag} sending the rule catalog item failed:`, safeErrorSummary(err)))
     }
   }
   // The rule's own file (080): a PDF or a picture. Instagram refuses some
   // files; the customer then gets the link to it instead.
   if (rule.dm_media_url) {
     const kind = rule.dm_media_kind ?? 'document'
-    await instagramEngineSendMedia({ ...base, kind, link: rule.dm_media_url }).catch(async (err) => {
-      console.error('[instagram] sending the rule file failed, sending its link:', safeErrorSummary(err))
+    await senders.media({ ...base, kind, link: rule.dm_media_url }).catch(async (err) => {
+      console.error(`${tag} sending the rule file failed, sending its link:`, safeErrorSummary(err))
       const label = rule.dm_media_name?.trim() || (kind === 'document' ? '📄 Documento' : '🖼️ Imagen')
-      await instagramEngineSendText({ ...base, text: `${label}
+      await senders.text({ ...base, text: `${label}
 ${rule.dm_media_url}` }).catch((err2) =>
-        console.error('[instagram] sending the rule file link failed:', err2),
+        console.error(`${tag} sending the rule file link failed:`, err2),
       )
     })
   }
   const text = ruleContentText(rule)
   if (text) {
-    await instagramEngineSendText({ ...base, text }).catch((err) =>
-      console.error('[instagram] sending the rule content failed:', safeErrorSummary(err)),
+    await senders.text({ ...base, text }).catch((err) =>
+      console.error(`${tag} sending the rule content failed:`, safeErrorSummary(err)),
     )
   }
   // Then the automation the rule starts (e.g. qualify the lead): the
@@ -699,7 +734,7 @@ ${rule.dm_media_url}` }).catch((err2) =>
       accountId: base.accountId,
       automationId: rule.automation_id,
       contactId: base.contactId,
-      context: { conversation_id: base.conversationId, vars: { instagram_rule: rule.name } },
+      context: { conversation_id: base.conversationId, vars: { instagram_rule: rule.name, rule_channel: senders.label } },
     })
   }
 }
@@ -737,8 +772,8 @@ export async function drainInstagramDmQueue(db: SupabaseClient, now: number = Da
   const rows = (data ?? []) as Queued[]
   const byAccount = new Map<string, Queued[]>()
   for (const row of rows) {
-    if (now - new Date(row.created_at).getTime() > PRIVATE_REPLY_WINDOW_MS) {
-      await updateComment(db, row.id, { dm_status: 'expired', dm_error: 'Pasaron los 7 días que Instagram permite para responder en privado.' })
+    if (!canStillReplyPrivately(row.created_at, now)) {
+      await updateComment(db, row.id, { dm_status: 'expired', dm_error: EXPIRED_PRIVATE_REPLY_ERROR })
       continue
     }
     byAccount.set(row.account_id, [...(byAccount.get(row.account_id) ?? []), row])
@@ -768,7 +803,9 @@ export async function drainInstagramDmQueue(db: SupabaseClient, now: number = Da
         const ctx = { commentId: row.comment_id, igsid: row.igsid, username: row.username, post }
         const rule = row.rule_id ? rules.find((r) => r.id === row.rule_id) : null
         let patch: Record<string, unknown>
-        if (rule) patch = await sendRuleDm(db, conn, rule, { ...ctx, keyword: null })
+        // Re-checked right before sending: the row may have waited.
+        if (!canStillReplyPrivately(row.created_at)) patch = { dm_status: 'expired', dm_error: EXPIRED_PRIVATE_REPLY_ERROR }
+        else if (rule) patch = await sendRuleDm(db, conn, rule, { ...ctx, keyword: null })
         else if (row.ai_private_reply) patch = await sendAiDm(db, conn, row.ai_private_reply, ctx)
         else patch = { dm_status: 'failed', dm_error: 'La regla ya no existe.' }
         if (!patch.dm_status) patch.dm_status = 'failed'

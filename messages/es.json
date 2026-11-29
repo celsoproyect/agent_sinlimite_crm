@@ -197,7 +197,8 @@
     "instagramEngagementModule": "Instagram: historias, menú y botones de inicio",
     "instagramReportsModule": "Instagram: resultados por publicación",
     "instagramLinksModule": "Instagram: enlaces y QR de campaña",
-    "messengerModule": "Facebook Messenger"
+    "messengerModule": "Facebook Messenger",
+    "facebookCommentsModule": "Facebook: respuestas a comentarios"
   },
   "Push": {
     "title": "Notificaciones en este dispositivo",
@@ -1315,15 +1316,17 @@
     "permissions": {
       "title": "Qué permisos pide y para qué",
       "description": "Al conectar, Meta te muestra estos permisos. Esto es lo que el CRM hace con cada uno:",
-      "footer": "El CRM no publica nada en tu nombre, no lee tus publicaciones de Facebook y no vende tus datos. Puedes desconectar en cualquier momento: el acceso se borra al instante y los datos recibidos se eliminan en 30 días.",
+      "footer": "El CRM no publica nada en tu nombre por su cuenta: solo responde a los comentarios según las reglas que tú creas (la respuesta pública en Facebook es opcional y viene apagada). Lee las publicaciones y los comentarios de la página solo para aplicar esas reglas, y no vende tus datos. Puedes desconectar en cualquier momento: el acceso se borra al instante y los datos recibidos se eliminan en 30 días.",
       "scopes": {
         "instagram_business_basic": "Ver el nombre, la foto y las publicaciones de tu cuenta profesional, para mostrarla aquí y asociar los comentarios a cada publicación.",
-        "instagram_business_manage_messages": "Recibir los mensajes directos en la bandeja de entrada y responderlos (tu equipo o el agente de IA).",
-        "instagram_business_manage_comments": "Leer los comentarios de tus publicaciones y responderlos u ocultarlos según tus reglas de palabras clave.",
+        "instagram_business_manage_messages": "Recibir los mensajes directos en la bandeja de entrada y responderlos (tu equipo o el agente de IA), incluido el mensaje privado que se envía cuando alguien comenta una palabra clave.",
+        "instagram_business_manage_comments": "Leer los comentarios de tus publicaciones, responderlos u ocultarlos según tus reglas de palabras clave, y enviar una sola respuesta privada a quien comentó la palabra clave.",
         "pages_show_list": "Ver la lista de páginas de Facebook que administras, para que elijas cuál conectar.",
-        "pages_messaging": "Recibir los mensajes de Messenger de la página en la bandeja de entrada y responderlos (tu equipo o el agente de IA).",
-        "pages_manage_metadata": "Suscribir la página a los avisos (webhooks) de Messenger, para que los mensajes nuevos lleguen al CRM al instante.",
-        "business_management": "Encontrar las páginas que pertenecen a tu portafolio comercial de Meta (Business Manager) al conectar."
+        "pages_messaging": "Recibir los mensajes de Messenger de la página en la bandeja de entrada y responderlos (tu equipo o el agente de IA), incluida la respuesta privada única a quien comenta una palabra clave en una publicación de la página.",
+        "pages_manage_metadata": "Suscribir la página a los avisos (webhooks) de Messenger y de comentarios nuevos (feed), para que lleguen al CRM al instante.",
+        "business_management": "Encontrar las páginas que pertenecen a tu portafolio comercial de Meta (Business Manager) al conectar.",
+        "pages_read_engagement": "Leer las publicaciones de la página y los comentarios nuevos, para mostrarlas aquí y saber qué comentario coincide con tus reglas de palabras clave.",
+        "pages_manage_engagement": "Publicar la respuesta pública debajo de un comentario, solo si la activas en la regla (viene apagada)."
       }
     },
     "messenger": {
@@ -4383,7 +4386,8 @@
       "invalid_date": "La fecha no es válida.",
       "invalid_catalog_item_id": "El producto del catálogo no es válido.",
       "invalid_body": "Los datos enviados no son válidos.",
-      "not_found": "No se encontró."
+      "not_found": "No se encontró.",
+      "channels_required": "Elige al menos un canal."
     },
     "duplicate": "Duplicar",
     "duplicateRule": "Duplicar regla",
@@ -4506,7 +4510,19 @@
     "editOffer": "Editar oferta",
     "addOffer": "Agregar oferta",
     "validUntil": "válida hasta {date}",
-    "postAiOff": "La IA no responde los comentarios de esta publicación."
+    "postAiOff": "La IA no responde los comentarios de esta publicación.",
+    "ruleChannel": "Canal",
+    "ruleChannelHint": "Dónde responde esta regla: en Instagram, en las publicaciones de tu página de Facebook o en las dos.",
+    "ruleChannels": {
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "both": "Instagram y Facebook"
+    },
+    "facebookPublicReply": "Responder también en público en Facebook",
+    "facebookPublicReplyHint": "Apagado por defecto. Si lo enciendes, se publica una de las respuestas públicas de arriba debajo del comentario en Facebook. El mensaje privado se envía igual.",
+    "needsMigration086": "Para responder comentarios de Facebook falta aplicar la migración 086 en Supabase.",
+    "facebookNotConnected": "La página de Facebook no está conectada (o hay que reconectarla para recibir los comentarios).",
+    "openOnFacebook": "Abrir en Facebook"
   },
   "InstagramLinks": {
     "howTitle": "Cómo funciona",

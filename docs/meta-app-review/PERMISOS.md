@@ -21,13 +21,15 @@ Each section below can be pasted into the "How will your app use this permission
 
 **How we use it.** We subscribe the connected account to the `messages`, `messaging_postbacks` and `messaging_referral` webhooks. Each direct message from a customer creates or updates a conversation in the CRM inbox (marked with an Instagram badge). The business's AI agent answers within the 24-hour window using the Send API, and a person on the business's team can answer from the inbox. Quick replies (buttons) are sent as Instagram quick replies. When a person answers, the AI pauses on that conversation.
 
+It also carries the **private reply to a comment by keyword** (`POST /me/messages` with `recipient.comment_id`): when a comment matches a rule the business created, we send that person **one** private message with a button (for example "Send me the link"). Nothing else is sent unless the person taps the button or writes back; only then, inside the 24-hour window that their answer opens, do we send the rule's content (a link, a PDF or a catalog item). That conversation then appears in the inbox.
+
 **Why it is necessary.** Receiving and answering customer DMs is the core of the product.
 
 **What we don't do.** We never message people who didn't write first. We don't send promotional messages outside the window, and we don't use message content to build profiles or for advertising.
 
 ### instagram_business_manage_comments — video IG-3
 
-**How we use it.** We subscribe to `comments` and `live_comments`. When a comment matches a keyword rule the business created (Instagram → Keywords), we post the business's public reply and send the single private reply Meta allows. Optionally, the AI classifies comments no rule caught (question, interest, complaint, spam…) and replies publicly or hides spam, following the business's settings. Every comment and action shows up in the "Comments" tab.
+**How we use it.** We subscribe to `comments` and `live_comments`. When a comment matches a keyword rule the business created (Instagram → Keywords: keywords, one post / every post, public replies, private message with a button, content), we post the business's public reply (optional) and send the single private reply Meta allows, within 7 days of the comment. Our own account's comments are ignored, and each comment is processed once (a redelivered webhook sends nothing). Optionally, the AI classifies comments no rule caught (question, interest, complaint, spam…) and replies publicly or hides spam, following the business's settings. Every comment and action shows up in the "Comments" tab.
 
 **Why it is necessary.** Businesses get most leads from comments like "price?" or "info". Answering them quickly, and moving the conversation to DM, is what they pay for.
 
@@ -59,17 +61,35 @@ The business clicks Channels → Facebook Messenger → "Connect with Facebook".
 
 ### pages_manage_metadata — video FB-1
 
-**How we use it.** Right after the Page is chosen, we call `POST /{page-id}/subscribed_apps` with the fields `messages`, `messaging_postbacks`, `message_echoes`, `message_reads` and `messaging_referrals`, so the Page's Messenger conversations reach the CRM. On disconnect we call `DELETE /{page-id}/subscribed_apps`.
+**How we use it.** Right after the Page is chosen, we call `POST /{page-id}/subscribed_apps` with the fields `messages`, `messaging_postbacks`, `message_echoes`, `message_reads`, `messaging_referrals` and `feed`, so the Page's Messenger conversations and the new comments on its posts reach the CRM. On disconnect we call `DELETE /{page-id}/subscribed_apps`.
 
-**Why it is necessary.** Without the subscription no message would ever reach the CRM.
+**Why it is necessary.** Without the subscription no message or comment would ever reach the CRM.
 
 ### pages_messaging — video FB-2
 
-**How we use it.** Each Messenger message to the Page creates or updates a conversation in the CRM inbox (marked with a Messenger badge). The business's AI agent answers within 24 hours through the Send API (`messaging_type: RESPONSE`), including quick replies and images/files from the business's catalog. The team answers from the same inbox. We send "seen" and "typing…" sender actions while the AI is working. Echoes of messages the Page sent from Meta Business Suite are saved in the conversation and pause the AI, so it never talks over a person.
+**How we use it (video FB-3 for comments).** Each Messenger message to the Page creates or updates a conversation in the CRM inbox (marked with a Messenger badge). The business's AI agent answers within 24 hours through the Send API (`messaging_type: RESPONSE`), including quick replies and images/files from the business's catalog. The team answers from the same inbox. We send "seen" and "typing…" sender actions while the AI is working. Echoes of messages the Page sent from Meta Business Suite are saved in the conversation and pause the AI, so it never talks over a person.
 
-**Why it is necessary.** Receiving and answering Page messages is the core of the Messenger integration.
+It also sends the **private reply to a comment by keyword**: `POST /{page-id}/messages` with `recipient: { comment_id }` and the Page token. When a comment on the Page's posts matches a rule the business created, the person who commented gets **one** private message (a button template, for example "Send me the link"), within 7 days of the comment. Nothing else is sent unless they tap the button or write back; only then, inside the 24-hour window their answer opens, do we send the rule's content (a link, a PDF or a catalog item), and the conversation appears in the inbox.
 
-**What we don't do.** We don't start conversations, send broadcasts or send promotional messages outside the window. We never use message tags other than `HUMAN_AGENT`.
+**Why it is necessary.** Receiving and answering Page messages is the core of the Messenger integration, and businesses get many of their leads from comments like "price?" on their posts.
+
+**What we don't do.** We don't start conversations, send broadcasts or send promotional messages outside the window. We never send more than one private reply per comment, and never to the Page's own comments. We never use message tags other than `HUMAN_AGENT`.
+
+### pages_read_engagement — video FB-3
+
+**How we use it.** To read the Page's posts (id, message, picture, permalink) in the CRM's Posts tab, so the business can create a keyword rule for one specific post, and to receive the new comments on those posts through the `feed` webhook (comment id, text, the commenter's page-scoped id and name, the post it belongs to, its time). We only process new comments (`verb: add`); edits, deletions, reactions and the Page's own comments are ignored.
+
+**Why it is necessary.** Without it the CRM can't see which post a comment belongs to or match it against the business's rules.
+
+**What we don't do.** We don't read the Page's insights, followers or ads, and we don't use comment content for profiling or advertising.
+
+### pages_manage_engagement — video FB-3
+
+**How we use it.** Only for the **optional** public reply under a comment (`POST /{comment-id}/comments`), when the business turned it on for that keyword rule. It is off by default. The reply is the text the business wrote (for example "Thanks, María! We sent you the details by message").
+
+**Why it is necessary.** Many businesses want the public reply so other people see that the question was answered.
+
+**What we don't do.** We don't hide, delete or like comments on Facebook, and we don't publish posts.
 
 ### Human Agent — video HA-1
 

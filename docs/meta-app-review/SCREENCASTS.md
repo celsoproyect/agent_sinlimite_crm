@@ -9,7 +9,13 @@ Un video por permiso o grupo de permisos (los ids coinciden con `PERMISOS.md` y 
 - **Duración**: de 1 a 3 minutos cada uno.
 - **Formato**: dos ventanas lado a lado. A la izquierda el CRM; a la derecha la app de Instagram o Messenger del "cliente" (otra cuenta de prueba, en el navegador o en un teléfono reflejado).
 
-Antes de grabar: migración 085 aplicada, variables en Dokploy, módulos `instagram` y `messenger` encendidos en la cuenta demo, un prompt del agente de IA guardado (Settings → AI agent) y, para IG-3, una regla de palabra clave creada.
+Antes de grabar:
+
+- las migraciones 085 y 086 aplicadas y las variables en Dokploy;
+- en la cuenta demo, los módulos `instagram`, `instagram_comments`, `messenger` y `facebook_comments` encendidos;
+- un prompt del agente de IA guardado (Settings → AI agent);
+- para IG-3 y FB-3, un PDF pequeño a mano (por ejemplo `price-list.pdf`) y una publicación de prueba en cada cuenta, con un texto como *"New haircut prices – comment PRICE"*. La regla se crea dentro del video;
+- para FB-3, la página conectada **después** de este cambio (si se conectó antes, desconéctala y vuelve a conectarla para que se suscriba a `feed`).
 
 ---
 
@@ -28,13 +34,29 @@ Antes de grabar: migración 085 aplicada, variables en Dokploy, módulos `instag
 4. Escribe una respuesta a mano desde el compositor y envíala: llega al cliente y el banner cambia a **"AI assistant is paused here"**.
 5. Pulsa **Resume AI** para mostrar que el equipo controla cuándo vuelve la IA.
 
-## IG-3 · `instagram_business_manage_comments`
+## IG-3 · `instagram_business_manage_comments` (+ `instagram_business_manage_messages` para la respuesta privada)
 
-1. **Instagram → Keywords**: muestra la regla (palabra "price", respuesta pública, mensaje privado).
-2. Desde la cuenta "cliente", comenta *"price"* en una publicación de la cuenta conectada.
-3. En Instagram (teléfono del cliente): aparece la respuesta pública bajo el comentario y llega el DM privado.
-4. En el CRM, **Instagram → Comments**: el comentario aparece con la regla que lo atendió y las acciones hechas.
-5. Opcional: **AI & automation** → muestra que la IA de comentarios está apagada por defecto y qué hace cuando se enciende.
+Muestra todo el recorrido: crear la regla → comentario → **un** DM con botón → toque → enlace y PDF → bandeja.
+
+1. **Instagram → Keywords → New rule**. Que se vea cada campo mientras lo llenas:
+   - **Name**: `Price list`. **Channel**: `Instagram`.
+   - **All posts** apagado → toca la publicación de prueba (queda marcada).
+   - **Keywords**: `price, prices`.
+   - **Public replies**: `Done, {{username}}! Check your DMs 📩`.
+   - **Send a button first** encendido. **Opening message**: *"Hi! 👋 Thanks for your comment. Tap the button and I'll send you the price list."* **Button text**: `Send me the prices`.
+   - **Content**: *"Here's our price list:"* · **Link**: `https://agentesinlimite.com` · **File**: sube `price-list.pdf`.
+   - Guarda y enciende la regla.
+2. Desde la cuenta "cliente" (derecha), comenta *"PRICE please"* en esa publicación.
+3. En el teléfono del cliente:
+   - aparece la respuesta pública bajo el comentario;
+   - llega **un solo** mensaje privado con el botón **"Send me the prices"**;
+   - muestra unos segundos que no llega nada más mientras no toque.
+4. El cliente toca el botón: llegan el texto con el enlace y el PDF.
+5. En el CRM:
+   - en **Messages** aparece la conversación de Instagram con el mensaje privado, el toque y el contenido enviado;
+   - en **Instagram → Comments** aparece el comentario con la regla "Price list" y el estado **delivered**.
+6. Texto en pantalla: *"One private reply per comment, within 7 days. Content only after the person answers. Our own comments are ignored."*
+7. Opcional: **AI & automation** → muestra que la IA de comentarios está apagada por defecto.
 
 ## FB-1 · `pages_show_list`, `business_management`, `pages_manage_metadata`
 
@@ -51,6 +73,28 @@ Antes de grabar: migración 085 aplicada, variables en Dokploy, módulos `instag
 3. El agente de IA responde (el cliente ve "visto" y "escribiendo…" y luego la respuesta). Si la respuesta trae botones, se ven como respuestas rápidas en Messenger.
 4. Un miembro del equipo responde a mano desde la bandeja: llega al cliente y la IA se pausa en ese chat.
 5. Opcional: responde desde Meta Business Suite y muestra que el mensaje aparece en el CRM y la IA queda en pausa.
+
+## FB-3 · `pages_read_engagement`, `pages_manage_engagement`, `pages_messaging` (respuesta privada a comentarios)
+
+El mismo recorrido que IG-3, en una publicación de la página de Facebook, más la respuesta pública opcional.
+
+1. **Instagram → Posts → Sync**: aparecen las publicaciones de la página con la insignia azul **Facebook** (`pages_read_engagement`).
+2. **Keywords → New rule**:
+   - **Name**: `Price list FB`. **Channel**: `Facebook`. **All posts** apagado → toca la publicación de prueba de la página.
+   - **Keywords**: `price`.
+   - **Public replies**: `Thanks, {{username}}! We sent you the prices by message 📩`.
+   - Enciende **Also reply publicly on Facebook** y muestra el texto de ayuda: está apagado por defecto (`pages_manage_engagement`).
+   - Botón, apertura, contenido, enlace y PDF como en IG-3. Guarda y enciende la regla.
+3. Desde la cuenta "cliente" de Facebook (con rol en la app), comenta *"price?"* en esa publicación.
+4. En Facebook (cliente):
+   - aparece la respuesta pública de la página bajo el comentario, con su nombre de pila;
+   - en Messenger llega **un solo** mensaje de la página con el botón **"Send me the prices"** (`pages_messaging`, `recipient.comment_id`).
+5. El cliente toca el botón: llegan el texto con el enlace y el PDF.
+6. En el CRM:
+   - en **Messages** aparece la conversación con la insignia de Messenger;
+   - en **Instagram → Comments** aparece el comentario marcado **Facebook**, con la regla y el estado **delivered**.
+7. Opcional: apaga **Also reply publicly on Facebook**, comenta de nuevo con otra cuenta de prueba y muestra que solo llega el mensaje privado, sin respuesta pública.
+8. Texto en pantalla: *"New comments only (no edits or reactions). The Page's own comments are ignored. One private reply per comment, within 7 days."*
 
 ## HA-1 · Human Agent
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Check, FileText, Image as ImageIcon, Loader2, Paperclip, X } from "lucide-react";
-import { RULE_TRIGGERS, type KeywordRule, type RuleMediaKind, type RuleTrigger } from "@/lib/instagram/keywords";
+import { RULE_TRIGGERS, type KeywordRule, type RuleChannel, type RuleMediaKind, type RuleTrigger } from "@/lib/instagram/keywords";
 import { MEDIA_MAX_BYTES_BY_KIND, uploadAccountMedia } from "@/lib/storage/upload-media";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,30 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BUTTON_COLORS, SELECT_CLASS, apiErrorText, buttonColorOf, postImage, postLabel, withButtonColor, type InstagramPageData } from "./instagram-utils";
+import {
+  BUTTON_COLORS,
+  SELECT_CLASS,
+  apiErrorText,
+  buttonColorOf,
+  facebookRulesAvailable,
+  postChannel,
+  postImage,
+  postLabel,
+  withButtonColor,
+  type InstagramPageData,
+} from "./instagram-utils";
+
+type ChannelChoice = "instagram" | "facebook" | "both";
+const CHANNEL_CHOICES: ChannelChoice[] = ["instagram", "facebook", "both"];
+
+function choiceOf(channels: RuleChannel[]): ChannelChoice {
+  if (channels.includes("instagram") && channels.includes("facebook")) return "both";
+  return channels.includes("facebook") ? "facebook" : "instagram";
+}
+
+function channelsOf(choice: ChannelChoice): RuleChannel[] {
+  return choice === "both" ? ["instagram", "facebook"] : [choice];
+}
 
 interface RuleFormDialogProps {
   open: boolean;
@@ -73,6 +96,19 @@ function RuleForm({
   onSaved: () => void;
 }) {
   const t = useTranslations("Instagram");
+  // Where the rule answers (086): Instagram, the Facebook Page or both.
+  const fbAvailable = facebookRulesAvailable(data);
+  const igAvailable = data.instagramEnabled !== false;
+  const presetPost = mediaId ? data.posts.find((p) => p.media_id === mediaId) : undefined;
+  const [channel, setChannel] = useState<ChannelChoice>(() => {
+    if (!fbAvailable) return "instagram";
+    if (!igAvailable) return "facebook";
+    if (rule?.channels?.length) return choiceOf(rule.channels);
+    return presetPost ? postChannel(presetPost) : "instagram";
+  });
+  const [fbPublicReply, setFbPublicReply] = useState(rule?.facebook_public_reply ?? false);
+  const ruleChannels = channelsOf(channel);
+  const channelPosts = data.posts.filter((p) => ruleChannels.includes(postChannel(p)));
   const [name, setName] = useState(rule?.name ?? "");
   const [mediaIds, setMediaIds] = useState<string[]>(rule ? rule.media_ids : mediaId ? [mediaId] : []);
   const [allPosts, setAllPosts] = useState(rule ? rule.media_ids.length === 0 : !mediaId);
@@ -126,7 +162,9 @@ function RuleForm({
   }
 
   async function save() {
-    if (!allPosts && mediaIds.length === 0) {
+    // Only the picked posts of the rule's channels.
+    const pickedIds = mediaIds.filter((id) => channelPosts.some((p) => p.media_id === id));
+    if (!allPosts && pickedIds.length === 0) {
       toast.error(t("errors.posts_required"));
       return;
     }
@@ -137,7 +175,7 @@ function RuleForm({
     setSaving(true);
     const body: Record<string, unknown> = {
       name,
-      media_ids: allPosts ? [] : mediaIds,
+      media_ids: allPosts ? [] : pickedIds,
       match_any: matchAny,
       keywords: matchAny ? [] : keywords.split(/[,\n]/).map((k) => k.trim()).filter(Boolean),
       public_replies: lines(publicReplies),
@@ -154,6 +192,11 @@ function RuleForm({
       once_per_user: oncePerUser,
       active,
     };
+    // Migration 086: the channels and the optional public reply on Facebook.
+    if (fbAvailable) {
+      body.channels = ruleChannels;
+      body.facebook_public_reply = ruleChannels.includes("facebook") && fbPublicReply;
+    }
     // Migration 082: where the rule listens and the follow gate.
     if (data.v3) {
       body.triggers = triggers;
@@ -184,6 +227,30 @@ function RuleForm({
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("ruleNamePlaceholder")} maxLength={80} />
       </div>
 
+      {fbAvailable && igAvailable && (
+        <div className="space-y-1.5">
+          <Label>{t("ruleChannel")}</Label>
+          <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">
+            {CHANNEL_CHOICES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setChannel(c)}
+                aria-pressed={channel === c}
+                className={
+                  channel === c
+                    ? "min-h-9 rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground sm:min-h-0"
+                    : "min-h-9 rounded px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground sm:min-h-0"
+                }
+              >
+                {t(`ruleChannels.${c}`)}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{t("ruleChannelHint")}</p>
+        </div>
+      )}
+
       <div className="space-y-2 rounded-lg border border-border p-3">
         <div className="flex items-center justify-between gap-3">
           <Label className="leading-snug">{t("allPosts")}</Label>
@@ -194,11 +261,11 @@ function RuleForm({
         ) : (
           <>
             <p className="text-xs text-muted-foreground">{t("pickPostsHint", { count: mediaIds.length })}</p>
-            {data.posts.length === 0 ? (
+            {channelPosts.length === 0 ? (
               <p className="text-xs text-muted-foreground">{t("noPosts")}</p>
             ) : (
               <div className="grid max-h-64 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
-                {data.posts.map((p) => {
+                {channelPosts.map((p) => {
                   const on = mediaIds.includes(p.media_id);
                   const image = postImage(p);
                   return (
@@ -221,6 +288,11 @@ function RuleForm({
                       {on && (
                         <span className="absolute right-1 top-1 rounded-full bg-primary p-0.5 text-primary-foreground">
                           <Check className="h-3 w-3" />
+                        </span>
+                      )}
+                      {channel === "both" && (
+                        <span className="absolute left-1 top-1 rounded bg-background/90 px-1 text-[10px] font-medium text-foreground">
+                          {postChannel(p) === "facebook" ? "FB" : "IG"}
                         </span>
                       )}
                       <p className="line-clamp-1 px-1 py-0.5 text-[11px] text-muted-foreground">{postLabel(p, t)}</p>
@@ -256,6 +328,15 @@ function RuleForm({
           placeholder={t("publicRepliesPlaceholder")}
         />
         <p className="text-xs text-muted-foreground">{t("publicRepliesHint")}</p>
+        {fbAvailable && ruleChannels.includes("facebook") && (
+          <div className="space-y-1 rounded-lg border border-border p-3">
+            <div className="flex items-center justify-between gap-3">
+              <Label className="leading-snug">{t("facebookPublicReply")}</Label>
+              <Switch checked={fbPublicReply} onCheckedChange={setFbPublicReply} />
+            </div>
+            <p className="text-xs text-muted-foreground">{t("facebookPublicReplyHint")}</p>
+          </div>
+        )}
       </div>
 
       <div className="space-y-3 rounded-lg border border-border p-3">

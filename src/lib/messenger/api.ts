@@ -28,17 +28,25 @@ function graphBase(): string {
   return `https://graph.facebook.com/${metaGraphVersion()}`
 }
 
-/** What the Facebook Login for Business configuration must grant. */
+/**
+ * What the Facebook Login for Business configuration must grant. The two
+ * engagement permissions are for keyword rules on Page comments (module
+ * `facebook_comments`, migration 086): read the Page's posts and comments,
+ * and post the optional public reply under a comment.
+ */
 export const MESSENGER_PERMISSIONS = [
   'pages_show_list',
   'pages_messaging',
   'pages_manage_metadata',
+  'pages_read_engagement',
+  'pages_manage_engagement',
   'business_management',
 ] as const
 
 /**
- * Page webhook fields the app subscribes each connected Page to. Only
- * what the inbox uses: no `feed` (Page posts and comments are not read).
+ * Page webhook fields the app subscribes each connected Page to: the
+ * Messenger inbox, plus `feed` for new comments on the Page's posts
+ * (only comments are processed; posts, reactions and edits are ignored).
  */
 export const MESSENGER_WEBHOOK_FIELDS = [
   'messages',
@@ -46,7 +54,11 @@ export const MESSENGER_WEBHOOK_FIELDS = [
   'message_echoes',
   'message_reads',
   'messaging_referrals',
+  'feed',
 ] as const
+
+/** The fields without `feed`, for a Page whose token can't subscribe to it. */
+export const MESSENGER_INBOX_FIELDS = MESSENGER_WEBHOOK_FIELDS.filter((f) => f !== 'feed')
 
 export function messengerConfigured(): boolean {
   return !!process.env.META_APP_ID && !!process.env.META_APP_SECRET
@@ -244,12 +256,28 @@ export async function listFacebookPages(userToken: string): Promise<FacebookPage
   return out
 }
 
-/** Subscribes this app to the Page's Messenger webhooks. */
-export async function subscribeMessengerPage(pageId: string, pageToken: string): Promise<void> {
-  await graph(`${pageId}/subscribed_apps`, pageToken, {
-    method: 'POST',
-    query: { subscribed_fields: MESSENGER_WEBHOOK_FIELDS.join(',') },
-  })
+/**
+ * Subscribes this app to the Page's webhooks, `feed` included. When Meta
+ * refuses `feed` (the person didn't grant the engagement permissions),
+ * the Messenger inbox still connects without it. Returns whether `feed`
+ * is on.
+ */
+export async function subscribeMessengerPage(pageId: string, pageToken: string): Promise<{ feed: boolean }> {
+  try {
+    await graph(`${pageId}/subscribed_apps`, pageToken, {
+      method: 'POST',
+      query: { subscribed_fields: MESSENGER_WEBHOOK_FIELDS.join(',') },
+    })
+    return { feed: true }
+  } catch (err) {
+    if (!(err instanceof MessengerApiError) || err.status < 400 || err.status >= 500) throw err
+    logMetaWarning('messenger', 'subscribing to feed refused, subscribing the inbox only', err)
+    await graph(`${pageId}/subscribed_apps`, pageToken, {
+      method: 'POST',
+      query: { subscribed_fields: MESSENGER_INBOX_FIELDS.join(',') },
+    })
+    return { feed: false }
+  }
 }
 
 /** Stops this app's webhooks for the Page. Best-effort (a revoked token can't). */
@@ -349,6 +377,113 @@ export async function sendMessengerSenderAction(
     })
   } catch (err) {
     logMetaWarning('messenger', `${action} failed`, err)
+  }
+}
+
+// ------------------------------------------------------------
+// Page comments (module `facebook_comments`, migration 086)
+// ------------------------------------------------------------
+
+/** The one private reply to a comment: text, optionally with a postback button. */
+export interface FacebookPrivateReply {
+  text: string
+  button?: { title: string; payload: string } | null
+}
+
+/**
+ * The private reply's Send API body. Pure. Meta's Messenger "Private
+ * Replies" doc: `recipient: { comment_id }`, one message; its own example
+ * is a button template, so the button goes as a postback button (640
+ * characters of text, 20 of button title).
+ */
+export function facebookPrivateReplyBody(commentId: string, reply: FacebookPrivateReply): Record<string, unknown> {
+  const message = reply.button
+    ? {
+        attachment: {
+          type: 'template',
+          payload: {
+            template_type: 'button',
+            text: reply.text.slice(0, 640),
+            buttons: [{ type: 'postback', title: reply.button.title.slice(0, 20), payload: reply.button.payload }],
+          },
+        },
+      }
+    : { text: reply.text.slice(0, 2000) }
+  return { recipient: { comment_id: commentId }, message }
+}
+
+/**
+ * Sends the private reply to a Page comment (`POST /{page-id}/messages`
+ * with the Page token, permission pages_messaging). Returns the message id
+ * and the commenter's PSID, which opens the Messenger conversation.
+ */
+export async function sendFacebookPrivateReply(
+  pageId: string,
+  pageToken: string,
+  commentId: string,
+  reply: FacebookPrivateReply,
+): Promise<{ mid: string; recipientId: string | null }> {
+  const json = await graph(`${pageId}/messages`, pageToken, {
+    method: 'POST',
+    body: facebookPrivateReplyBody(commentId, reply),
+  })
+  return {
+    mid: String(json.message_id ?? ''),
+    recipientId: json.recipient_id != null ? String(json.recipient_id) : null,
+  }
+}
+
+/** Public reply under a comment (`POST /{comment-id}/comments`, pages_manage_engagement). Returns its id. */
+export async function replyToFacebookComment(pageToken: string, commentId: string, message: string): Promise<string> {
+  const json = await graph(`${commentId}/comments`, pageToken, { method: 'POST', body: { message } })
+  return String(json.id ?? '')
+}
+
+export interface FacebookPost {
+  id: string
+  message: string | null
+  pictureUrl: string | null
+  permalink: string | null
+  createdAt: string | null
+}
+
+const POST_FIELDS = 'id,message,full_picture,permalink_url,created_time'
+
+function toPost(p: Record<string, unknown>): FacebookPost {
+  return {
+    id: String(p.id),
+    message: (p.message as string) || null,
+    pictureUrl: (p.full_picture as string) || null,
+    permalink: (p.permalink_url as string) || null,
+    createdAt: (p.created_time as string) || null,
+  }
+}
+
+/** The Page's latest posts (`GET /{page-id}/posts`, pages_read_engagement). */
+export async function listFacebookPagePosts(pageId: string, pageToken: string, max = 100): Promise<FacebookPost[]> {
+  const out: FacebookPost[] = []
+  let after: string | null = null
+  for (let i = 0; i < 4 && out.length < max; i++) {
+    const query: Record<string, string> = { fields: POST_FIELDS, limit: '50' }
+    if (after) query.after = after
+    const json = await graph(`${pageId}/posts`, pageToken, { query })
+    const data = (json.data as Record<string, unknown>[] | undefined) ?? []
+    for (const p of data) if (p.id) out.push(toPost(p))
+    const paging = json.paging as { cursors?: { after?: string }; next?: string } | undefined
+    after = paging?.next ? (paging.cursors?.after ?? null) : null
+    if (!after || data.length === 0) break
+  }
+  return out.slice(0, max)
+}
+
+/** One post, the first time a comment on it arrives. Null when Meta doesn't share it. */
+export async function fetchFacebookPost(pageToken: string, postId: string): Promise<FacebookPost | null> {
+  try {
+    const json = await graph(postId, pageToken, { query: { fields: POST_FIELDS } })
+    return json.id ? toPost(json) : null
+  } catch (err) {
+    logMetaWarning('messenger', 'post lookup failed', err)
+    return null
   }
 }
 

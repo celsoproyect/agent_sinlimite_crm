@@ -8,7 +8,7 @@ import { AlertTriangle, Camera, Loader2, Plus, RefreshCw } from "lucide-react";
 import { useModuleGate } from "@/hooks/use-module-gate";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
-import { isModuleEnabled } from "@/lib/modules";
+import { commentRulesPageOn, isModuleEnabled } from "@/lib/modules";
 import { duplicateRule, type KeywordRule } from "@/lib/instagram/keywords";
 import { Button } from "@/components/ui/button";
 import { PostsPanel } from "@/components/instagram/posts-panel";
@@ -19,7 +19,7 @@ import { InstagramSettingsPanel } from "@/components/instagram/instagram-setting
 import { InstagramReportPanel } from "@/components/instagram/instagram-report-panel";
 import { LinksPanel } from "@/components/instagram/links-panel";
 import { SampleDataBar } from "@/components/samples/sample-data-bar";
-import { apiErrorText, type InstagramPageData } from "@/components/instagram/instagram-utils";
+import { apiErrorText, facebookRulesAvailable, type InstagramPageData } from "@/components/instagram/instagram-utils";
 
 type Tab = "posts" | "keywords" | "comments" | "ai" | "links" | "results";
 const TABS: Tab[] = ["posts", "keywords", "comments", "ai", "links", "results"];
@@ -34,10 +34,12 @@ function initialTab(): Tab {
 // Instagram (module `instagram`, comments behind `instagram_comments`,
 // migration 079): posts and reels with their keyword rules ("comment
 // PRECIO → public reply + private DM"), the general rules and the log of
-// comments received.
+// comments received. With `facebook_comments` (086) the same rules also
+// answer comments on the Facebook Page; with only that module on, the
+// page opens without the Instagram-only tabs.
 export default function InstagramPage() {
   const t = useTranslations("Instagram");
-  const { ready, loading: gateLoading } = useModuleGate("instagram");
+  const { ready, loading: gateLoading } = useModuleGate("instagram", commentRulesPageOn);
   const { account } = useAuth();
   const isAdmin = useCan("edit-settings");
   const canReply = useCan("send-messages");
@@ -93,14 +95,26 @@ export default function InstagramPage() {
     );
   }
 
+  const instagramOn = data.instagramEnabled !== false;
+  const fb = data.facebook;
+  const fbRules = facebookRulesAvailable(data);
   const commentsOn = isModuleEnabled(account?.enabled_modules, "instagram_comments");
   const canManage = isAdmin && data.migrated;
+  const anyConnected = (instagramOn && data.connected) || (fbRules && !!fb?.connected);
   const generalRules = data.rules.filter((r) => r.media_ids.length === 0);
   const duplicate = (rule: KeywordRule) => setEditing({ rule: duplicateRule(rule, t("copySuffix")) });
   const reportsOn = isModuleEnabled(account?.enabled_modules, "instagram_reports");
   const linksOn = isModuleEnabled(account?.enabled_modules, "instagram_links");
   const tabs = TABS.filter((k) =>
-    k === "results" ? reportsOn && data.migrated : k === "links" ? linksOn : k === "ai" ? data.migrated : true,
+    !instagramOn && (k === "ai" || k === "links" || k === "results")
+      ? false
+      : k === "results"
+        ? reportsOn && data.migrated
+        : k === "links"
+          ? linksOn
+          : k === "ai"
+            ? data.migrated
+            : true,
   );
 
   return (
@@ -109,10 +123,11 @@ export default function InstagramPage() {
         <div className="flex items-center gap-3">
           <Camera className="h-5 w-5 text-primary" />
           <h1 className="text-lg font-semibold text-foreground">{t("title")}</h1>
-          {data.username && <span className="text-xs text-muted-foreground">@{data.username}</span>}
+          {instagramOn && data.username && <span className="text-xs text-muted-foreground">@{data.username}</span>}
+          {fbRules && fb?.pageName && <span className="text-xs text-muted-foreground">Facebook: {fb.pageName}</span>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {canManage && data.connected && (
+          {canManage && anyConnected && (
             <Button size="sm" variant="outline" onClick={() => void sync()} disabled={syncing}>
               {syncing ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-1 h-4 w-4" />}
               {t("sync")}
@@ -130,7 +145,7 @@ export default function InstagramPage() {
       {!data.migrated && (
         <Notice>{t("errors.needs_migration")}</Notice>
       )}
-      {data.migrated && !data.connected && (
+      {instagramOn && data.migrated && !data.connected && (
         <Notice>
           {t("notConnected")}{" "}
           {isAdmin && (
@@ -141,9 +156,20 @@ export default function InstagramPage() {
         </Notice>
       )}
       {data.migrated && !data.v2 && <Notice>{t("needsMigration080")}</Notice>}
-      {data.migrated && !commentsOn && <Notice>{t("commentsModuleOff")}</Notice>}
+      {instagramOn && data.migrated && !commentsOn && <Notice>{t("commentsModuleOff")}</Notice>}
       {data.migrated && data.v2 && !data.v3 && <Notice>{t("needsMigration082")}</Notice>}
-      {canManage && data.v2 && (
+      {fb?.enabled && !fb.migrated && <Notice>{t("needsMigration086")}</Notice>}
+      {fbRules && !fb?.connected && (
+        <Notice>
+          {t("facebookNotConnected")}{" "}
+          {isAdmin && (
+            <Link href="/channels" className="text-primary hover:underline">
+              {t("goToChannels")}
+            </Link>
+          )}
+        </Notice>
+      )}
+      {canManage && data.v2 && instagramOn && (
         <SampleDataBar module="instagram" hasSamples={data.rules.some((r) => r.is_sample)} onChanged={load} />
       )}
       {data.syncError && <Notice>{t("syncFailed", { error: data.syncError })}</Notice>}
@@ -203,7 +229,7 @@ export default function InstagramPage() {
           </section>
         </div>
       )}
-      {tab === "comments" && <CommentsPanel data={data} canReply={canReply && data.connected} />}
+      {tab === "comments" && <CommentsPanel data={data} canReply={canReply && anyConnected} />}
       {tab === "ai" &&
         (data.v3 && data.settings ? (
           <InstagramSettingsPanel

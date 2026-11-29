@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { keywordConflicts, normalizeRule } from '@/lib/instagram/keywords'
-import { instagramDbError, instagramGuard, parseRuleInput, ruleProblem } from '@/lib/instagram/page-api'
+import { instagramDbError, commentRulesGuard, parseRuleInput, ruleProblem } from '@/lib/instagram/page-api'
 
 // One keyword rule: edit or delete (admins).
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await instagramGuard('admin')
+  const guard = await commentRulesGuard('admin')
   if ('response' in guard) return guard.response
   const { ctx } = guard
   const { id } = await params
@@ -40,7 +40,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await instagramGuard('admin')
+  const guard = await commentRulesGuard('admin')
   if ('response' in guard) return guard.response
   const { ctx } = guard
   const { id } = await params

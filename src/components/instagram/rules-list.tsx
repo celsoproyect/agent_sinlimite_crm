@@ -53,6 +53,11 @@ export function RulesList({ rules, data, canManage, hidePost, onEdit, onDuplicat
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-sm font-medium text-foreground">
                 {rule.name || t("untitledRule")}
+                {(rule.channels ?? ["instagram"]).includes("facebook") && (
+                  <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                    {(rule.channels ?? []).includes("instagram") ? t("ruleChannels.both") : t("ruleChannels.facebook")}
+                  </span>
+                )}
                 {rule.is_sample && (
                   <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-600">
                     {t("sampleBadge")}
