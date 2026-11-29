@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isProxiedMediaUrl } from '@/lib/media/blob-cache'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { whatsappAccessToken } from '@/lib/whatsapp/app-config'
 
 // ============================================================
 // Server-side resolution of a `messages.media_url` to raw bytes, for the
@@ -54,11 +54,11 @@ export async function resolveMediaBytes(
   try {
     const { data: config } = await db
       .from('whatsapp_config')
-      .select('access_token')
+      .select('access_token, phone_number_id')
       .eq('account_id', accountId)
       .maybeSingle()
     if (!config?.access_token) return null
-    const accessToken = decrypt(config.access_token as string)
+    const accessToken = whatsappAccessToken(config)
 
     const mediaInfo = await getMediaUrl({ mediaId, accessToken })
     const { buffer, contentType } = await downloadMedia({

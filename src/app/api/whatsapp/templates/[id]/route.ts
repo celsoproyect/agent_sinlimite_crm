@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { whatsappAccessToken } from '@/lib/whatsapp/app-config'
 import {
   deleteMessageTemplate,
   editMessageTemplate,
@@ -149,7 +149,7 @@ export async function PATCH(
           { status: 400 },
         )
       }
-      const accessToken = decrypt(config.access_token)
+      const accessToken = whatsappAccessToken(config)
 
       // Image headers need a fresh Resumable-Upload handle on every edit
       // (Meta replaces components wholesale). Derive from header_media_url.
@@ -289,7 +289,7 @@ export async function DELETE(
           { status: 400 },
         )
       }
-      const accessToken = decrypt(config.access_token)
+      const accessToken = whatsappAccessToken(config)
       try {
         await deleteMessageTemplate({
           wabaId: config.waba_id,

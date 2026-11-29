@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { whatsappAccessToken } from '@/lib/whatsapp/app-config'
 import {
   getSubscribedApps,
   verifyPhoneNumber,
@@ -71,7 +71,7 @@ export async function GET() {
 
   let accessToken: string
   try {
-    accessToken = decrypt(config.access_token)
+    accessToken = whatsappAccessToken(config)
   } catch {
     return NextResponse.json({
       live: false,

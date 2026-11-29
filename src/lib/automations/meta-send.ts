@@ -6,7 +6,7 @@ import {
   loadSendableContact,
   sendToContact,
 } from '@/lib/flows/meta-send'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { whatsappAccessToken } from '@/lib/whatsapp/app-config'
 import {
   resolveTemplateRow,
   templateContentText,
@@ -141,7 +141,7 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
     throw new Error('WhatsApp not configured for this account')
   }
 
-  const accessToken = decrypt(config.access_token)
+  const accessToken = whatsappAccessToken(config)
 
   // Local template row — read for the body we persist below, not for
   // the Meta payload (the wire shape is deliberately unchanged here).

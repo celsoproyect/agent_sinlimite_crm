@@ -10,7 +10,7 @@ import {
 } from '@/lib/whatsapp/meta-api'
 import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive'
 import type { MessageMetadata } from '@/types'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { whatsappAccessToken } from '@/lib/whatsapp/app-config'
 import {
   sanitizePhoneForMeta,
   isValidE164,
@@ -167,7 +167,7 @@ export async function engineMarkRead(
 
     await markMessageRead({
       phoneNumberId: config.phone_number_id,
-      accessToken: decrypt(config.access_token),
+      accessToken: whatsappAccessToken(config),
       messageId: last.message_id,
       typing: args.typing,
     })
@@ -231,7 +231,7 @@ export async function engineSendText(
     throw new Error('WhatsApp not configured for this account')
   }
 
-  const accessToken = decrypt(config.access_token)
+  const accessToken = whatsappAccessToken(config)
 
   const waMessageId = await sendToContact(db, contact, async (to) => {
     const r = await sendTextMessage({
@@ -319,7 +319,7 @@ export async function engineSendMedia(
     throw new Error('WhatsApp not configured for this account')
   }
 
-  const accessToken = decrypt(config.access_token)
+  const accessToken = whatsappAccessToken(config)
 
   const waMessageId = await sendToContact(db, contact, async (to) => {
     const r = await sendMediaMessage({
@@ -467,7 +467,7 @@ async function sendInteractiveViaMeta(
     throw new Error('WhatsApp not configured for this account')
   }
 
-  const accessToken = decrypt(config.access_token)
+  const accessToken = whatsappAccessToken(config)
 
   // Same phone-variant retry as automations/meta-send.ts (skipped for
   // BSUID recipients — see sendToContact). Numbers registered with/

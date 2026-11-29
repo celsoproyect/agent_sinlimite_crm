@@ -46,3 +46,21 @@ export function verifyMetaWebhookSignature(
   if (a.length !== b.length) return false
   return crypto.timingSafeEqual(a, b)
 }
+
+/**
+ * Same check against several secrets: accepted when any of them made
+ * the signature. The WhatsApp webhook passes the platform app's secret
+ * plus, during a move between apps, the old app's
+ * (`whatsappWebhookSecrets`). No secrets = rejected (fails closed).
+ */
+export function verifyMetaWebhookSignatureAny(
+  rawBody: string,
+  signatureHeader: string | null,
+  secrets: readonly string[],
+): boolean {
+  if (secrets.length === 0) {
+    console.error('[webhook] no app secret configured (META_APP_SECRET) — rejecting request.')
+    return false
+  }
+  return secrets.some((secret) => verifyMetaWebhookSignature(rawBody, signatureHeader, secret))
+}

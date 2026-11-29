@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption'
+import { whatsappAccessToken, whatsappAppVerifyToken, whatsappWebhookSecrets } from '@/lib/whatsapp/app-config'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
 import { normalizePhone } from '@/lib/whatsapp/phone-utils'
@@ -10,7 +11,7 @@ import {
   isUniqueViolation,
 } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
-import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
+import { verifyMetaWebhookSignatureAny } from '@/lib/whatsapp/webhook-signature'
 import { runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
@@ -129,6 +130,17 @@ export async function GET(request: Request) {
       )
     }
 
+    // App-level token (Embedded Signup: the webhook is configured once on
+    // the app, not per number). Checked first; the per-row tokens below
+    // keep working for numbers connected by hand.
+    const appToken = whatsappAppVerifyToken()
+    if (appToken && verifyToken === appToken) {
+      return new Response(challenge, {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain' },
+      })
+    }
+
     // Fetch all whatsapp configs to check verify tokens
     const { data: configs, error: configError } = await supabaseAdmin()
       .from('whatsapp_config')
@@ -203,7 +215,9 @@ export async function POST(request: Request) {
   const rawBody = await request.text()
   const signature = request.headers.get('x-hub-signature-256')
 
-  if (!verifyMetaWebhookSignature(rawBody, signature)) {
+  // The platform app's secret, plus the old app's while
+  // WHATSAPP_USE_LEGACY_APP is on (see app-config.ts).
+  if (!verifyMetaWebhookSignatureAny(rawBody, signature, whatsappWebhookSecrets())) {
     // 401 (not 200) — we want Meta's delivery dashboard to show failures
     // loudly if a misconfiguration causes signatures to stop matching,
     // rather than silently eating events.
@@ -312,7 +326,7 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
 
       const config = configRows[0]
 
-      const decryptedAccessToken = decrypt(config.access_token)
+      const decryptedAccessToken = whatsappAccessToken(config)
 
       for (let i = 0; i < value.messages.length; i++) {
         const message = value.messages[i]

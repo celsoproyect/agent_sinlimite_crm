@@ -19,7 +19,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api';
-import { decrypt } from '@/lib/whatsapp/encryption';
+import { whatsappAccessToken } from '@/lib/whatsapp/app-config';
 import {
   sanitizePhoneForMeta,
   isValidE164,
@@ -122,7 +122,7 @@ export async function createBroadcast(
       400
     );
   }
-  const accessToken = decrypt(config.access_token);
+  const accessToken = whatsappAccessToken(config);
 
   // Template row (once) for header/button components; guard a
   // malformed local row rather than N identical opaque failures.
