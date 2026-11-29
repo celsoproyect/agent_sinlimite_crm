@@ -1,0 +1,95 @@
+# Permissions requested — use-case descriptions
+
+App: **Agentes Sin Límite** (ID 611267878454401), owned by **Infra 360 TI SRL**.
+Product: a multi-tenant CRM for small businesses at `https://app.crm.agentesinlimite.com`. Each business connects its own Instagram professional account and/or Facebook Page. Their customers' messages land in one shared inbox, where an AI agent (configured by the business) and the business's human team answer them.
+
+Each section below can be pasted into the "How will your app use this permission?" field of App Review. The video ids refer to `SCREENCASTS.md`.
+
+---
+
+## Instagram API with Instagram Login
+
+### instagram_business_basic — video IG-1
+
+**How we use it.** After the business logs in with Instagram (Channels → Instagram → "Connect Instagram"), we read the professional account's id, username, name and profile picture to show which account is connected. We also read the account's media (id, caption, thumbnail, permalink) so that comments can be linked to the post they belong to in the Instagram page of the CRM ("Posts" tab).
+
+**Why it is necessary.** Without it the business can't see which account is connected, and comment rules can't target a specific post.
+
+**What we don't do.** We don't post, edit or delete content, and we don't read followers' data.
+
+### instagram_business_manage_messages — video IG-2
+
+**How we use it.** We subscribe the connected account to the `messages`, `messaging_postbacks` and `messaging_referral` webhooks. Each direct message from a customer creates or updates a conversation in the CRM inbox (marked with an Instagram badge). The business's AI agent answers within the 24-hour window using the Send API, and a person on the business's team can answer from the inbox. Quick replies (buttons) are sent as Instagram quick replies. When a person answers, the AI pauses on that conversation.
+
+**Why it is necessary.** Receiving and answering customer DMs is the core of the product.
+
+**What we don't do.** We never message people who didn't write first. We don't send promotional messages outside the window, and we don't use message content to build profiles or for advertising.
+
+### instagram_business_manage_comments — video IG-3
+
+**How we use it.** We subscribe to `comments` and `live_comments`. When a comment matches a keyword rule the business created (Instagram → Keywords), we post the business's public reply and send the single private reply Meta allows. Optionally, the AI classifies comments no rule caught (question, interest, complaint, spam…) and replies publicly or hides spam, following the business's settings. Every comment and action shows up in the "Comments" tab.
+
+**Why it is necessary.** Businesses get most leads from comments like "price?" or "info". Answering them quickly, and moving the conversation to DM, is what they pay for.
+
+**What we don't do.** We don't delete comments, and we don't reply to comments the business didn't set up a rule or AI action for.
+
+### Human Agent (Instagram) — video HA-1
+
+See "Human Agent" below. The same rule applies to Instagram DMs: a person on the team can answer from the inbox between 24 hours and 7 days after the customer's last message, tagged `HUMAN_AGENT`. The AI and automations never use the tag.
+
+---
+
+## Facebook Login for Business + Messenger Platform
+
+The business clicks Channels → Facebook Messenger → "Connect with Facebook". Facebook Login for Business opens with our configuration. When the person manages several Pages, the CRM lists them and they pick one. Only one Page per CRM account is allowed, and a Page can only belong to one CRM account.
+
+### pages_show_list — video FB-1
+
+**How we use it.** To list the Pages the person granted during login (name, picture and whether their role can manage messages), so they can pick the Page to connect.
+
+**Why it is necessary.** It is the only way to know which Pages the person manages and to get the Page access token for the one they choose.
+
+### business_management — video FB-1
+
+**How we use it.** Facebook Login for Business returns Pages owned by a business portfolio (Business Manager) only with this permission. We only use it to read the list of Pages the person granted at login.
+
+**Why it is necessary.** Most of our customers' Pages belong to a business portfolio. Without it they can't connect them.
+
+**What we don't do.** We don't read or change any other business asset, ad account or user.
+
+### pages_manage_metadata — video FB-1
+
+**How we use it.** Right after the Page is chosen, we call `POST /{page-id}/subscribed_apps` with the fields `messages`, `messaging_postbacks`, `message_echoes`, `message_reads` and `messaging_referrals`, so the Page's Messenger conversations reach the CRM. On disconnect we call `DELETE /{page-id}/subscribed_apps`.
+
+**Why it is necessary.** Without the subscription no message would ever reach the CRM.
+
+### pages_messaging — video FB-2
+
+**How we use it.** Each Messenger message to the Page creates or updates a conversation in the CRM inbox (marked with a Messenger badge). The business's AI agent answers within 24 hours through the Send API (`messaging_type: RESPONSE`), including quick replies and images/files from the business's catalog. The team answers from the same inbox. We send "seen" and "typing…" sender actions while the AI is working. Echoes of messages the Page sent from Meta Business Suite are saved in the conversation and pause the AI, so it never talks over a person.
+
+**Why it is necessary.** Receiving and answering Page messages is the core of the Messenger integration.
+
+**What we don't do.** We don't start conversations, send broadcasts or send promotional messages outside the window. We never use message tags other than `HUMAN_AGENT`.
+
+### Human Agent — video HA-1
+
+**How we use it.** When more than 24 hours have passed since the customer's last message, the inbox still lets a **person** on the business's team reply for up to 7 days. Those replies are sent with `messaging_type: MESSAGE_TAG` and `tag: HUMAN_AGENT`. The CRM works out the window from the customer's last message before sending:
+
+- under 24 h: a normal reply;
+- 24 h to 7 days: human replies only, tagged `HUMAN_AGENT`;
+- over 7 days: the CRM refuses the send before calling Meta and tells the person that the customer has to write first.
+
+The AI agent, flows and automations never use the tag: they only reply within 24 hours. A person replying from the inbox pauses the AI on that conversation. The banner above the chat ("AI assistant is paused here" / "Resume AI") lets the team turn it back on.
+
+**Why it is necessary.** Small businesses often can't answer a complex question (a quote, a delivery issue, an appointment change) the same day. Customers expect a person to come back to them, and the AI hands the conversation to the team precisely in those cases.
+
+---
+
+## Data handling (applies to every permission)
+
+- Tokens are encrypted at rest (AES-256-GCM) and only readable by the server (Supabase service role, RLS on with no policies).
+- Every webhook is verified with `X-Hub-Signature-256`, and OAuth uses a signed `state` bound to the account and user that started it.
+- Error logs never contain message text: only Meta's status, code, subcode and `fbtrace_id`.
+- Disconnecting deletes the token at once, unsubscribes the webhooks, and deletes the conversations, messages, files and contacts received from Instagram/Messenger within 30 days, unless the same account or Page is reconnected first.
+- Deauthorize and data-deletion callbacks (`signed_request`) purge the data and return a status URL with a confirmation code: `/data-deletion?code=…`.
+- Privacy policy: `https://agentesinlimite.com/privacidad.html` · Data deletion: `https://agentesinlimite.com/eliminacion-datos.html`.
