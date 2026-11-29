@@ -9,6 +9,8 @@
 // a reaction. `changes` carries comments (phase 2).
 // ============================================================
 
+import { toEpochMs } from '@/lib/comments/private-reply'
+
 export interface InstagramWebhookBody {
   object?: string
   entry?: InstagramWebhookEntry[]
@@ -166,6 +168,8 @@ export interface InstagramComment {
   text: string
   /** Where it was written: a post/reel (incl. ads) or a live video (082). */
   source: 'comment' | 'live'
+  /** When it was written, as far as the webhook says (`entry.time`), ms; null = unknown. */
+  createdAt: number | null
 }
 
 interface RawCommentValue {
@@ -200,6 +204,7 @@ export function parseInstagramComments(
       username: v.from?.username ?? null,
       text: v.text ?? '',
       source: change.field === 'live_comments' ? 'live' : 'comment',
+      createdAt: toEpochMs(entry.time),
     })
   }
   return out

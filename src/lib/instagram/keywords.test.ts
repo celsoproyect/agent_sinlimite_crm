@@ -165,7 +165,7 @@ describe('parseInstagramComments', () => {
       ],
     }
     expect(parseInstagramComments(entry, 'negocio')).toEqual([
-      { commentId: 'c1', mediaId: 'm1', mediaProductType: 'REELS', parentId: null, igsid: 'u1', username: 'ana', text: 'PRECIO', source: 'comment' },
+      { commentId: 'c1', mediaId: 'm1', mediaProductType: 'REELS', parentId: null, igsid: 'u1', username: 'ana', text: 'PRECIO', source: 'comment', createdAt: null },
     ])
   })
 })

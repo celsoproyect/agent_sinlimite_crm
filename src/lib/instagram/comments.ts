@@ -33,6 +33,12 @@ import {
 import { instagramEngineSendChoices, instagramEngineSendMedia, instagramEngineSendText, rememberSentMid } from './send'
 import type { InstagramComment } from './webhook'
 import { safeErrorSummary } from '@/lib/meta/log'
+import {
+  canStillReplyPrivately,
+  EXPIRED_PRIVATE_REPLY_ERROR,
+  isMetaRefusal,
+  PRIVATE_REPLY_WINDOW_MS,
+} from '@/lib/comments/private-reply'
 
 // ============================================================
 // Instagram comments (phase 2, migration 079, feature module
@@ -52,8 +58,6 @@ import { safeErrorSummary } from '@/lib/meta/log'
 
 /** Opening text when a rule has a button but no opening of its own. */
 export const DEFAULT_DM_OPENING = '¡Hola! 👋 Gracias por tu comentario. Toca el botón y te envío la información por aquí.'
-/** Meta allows a private reply up to 7 days after the comment. */
-const PRIVATE_REPLY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 /** Button of a "follow first" rule that has no label of its own. */
 export const DEFAULT_FOLLOW_BUTTON = 'Ya te sigo ✅'
 const HOUR_MS = 60 * 60 * 1000
@@ -232,7 +236,11 @@ async function processComment(
   }
 
   // 2. The private DM, once per person per rule unless the rule allows repeats.
-  if (rule.once_per_user && (await alreadyMessaged(db, conn.accountId, rule.id, comment.igsid, logId))) {
+  if (!canStillReplyPrivately(comment.createdAt)) {
+    // Meta's 7 days (e.g. a webhook redelivered very late): no DM at all.
+    patch.dm_status = 'expired'
+    patch.dm_error = EXPIRED_PRIVATE_REPLY_ERROR
+  } else if (rule.once_per_user && (await alreadyMessaged(db, conn.accountId, rule.id, comment.igsid, logId))) {
     patch.dm_status = 'repeat'
   } else if ((await dmBudgetLeft(db, conn.accountId, ctx.settings.dm_hourly_limit)) <= 0) {
     // Over the hourly DM limit: the queue sends it later (phase 5).
@@ -513,9 +521,12 @@ async function sendRuleDm(
       quickReplies: reply.button ? [reply.button] : undefined,
     })
   } catch (err) {
-    // A button that Meta refuses: send the content itself instead.
+    // A button that Meta refuses: send the content itself instead. Only
+    // when Meta answered with a refusal (4xx), so nothing reached the
+    // person and this is still the one private reply. A timeout or a
+    // network error may have delivered the first one: no second message.
     const content = toInstagramText(ruleContentText(rule))
-    if (!reply.button || !content) return { dm_status: 'failed', dm_error: err instanceof Error ? err.message : String(err) }
+    if (!reply.button || !content || !isMetaRefusal(err)) return { dm_status: 'failed', dm_error: err instanceof Error ? err.message : String(err) }
     try {
       result = await sendInstagramPrivateReply(conn.accessToken, ctx.commentId, { kind: 'text', text: content.slice(0, 1000) })
       sentText = content
@@ -737,8 +748,8 @@ export async function drainInstagramDmQueue(db: SupabaseClient, now: number = Da
   const rows = (data ?? []) as Queued[]
   const byAccount = new Map<string, Queued[]>()
   for (const row of rows) {
-    if (now - new Date(row.created_at).getTime() > PRIVATE_REPLY_WINDOW_MS) {
-      await updateComment(db, row.id, { dm_status: 'expired', dm_error: 'Pasaron los 7 días que Instagram permite para responder en privado.' })
+    if (!canStillReplyPrivately(row.created_at, now)) {
+      await updateComment(db, row.id, { dm_status: 'expired', dm_error: EXPIRED_PRIVATE_REPLY_ERROR })
       continue
     }
     byAccount.set(row.account_id, [...(byAccount.get(row.account_id) ?? []), row])
@@ -768,7 +779,9 @@ export async function drainInstagramDmQueue(db: SupabaseClient, now: number = Da
         const ctx = { commentId: row.comment_id, igsid: row.igsid, username: row.username, post }
         const rule = row.rule_id ? rules.find((r) => r.id === row.rule_id) : null
         let patch: Record<string, unknown>
-        if (rule) patch = await sendRuleDm(db, conn, rule, { ...ctx, keyword: null })
+        // Re-checked right before sending: the row may have waited.
+        if (!canStillReplyPrivately(row.created_at)) patch = { dm_status: 'expired', dm_error: EXPIRED_PRIVATE_REPLY_ERROR }
+        else if (rule) patch = await sendRuleDm(db, conn, rule, { ...ctx, keyword: null })
         else if (row.ai_private_reply) patch = await sendAiDm(db, conn, row.ai_private_reply, ctx)
         else patch = { dm_status: 'failed', dm_error: 'La regla ya no existe.' }
         if (!patch.dm_status) patch.dm_status = 'failed'
