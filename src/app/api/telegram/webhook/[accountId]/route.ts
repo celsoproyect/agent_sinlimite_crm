@@ -4,11 +4,14 @@ import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { loadAiConfig } from '@/lib/ai/config'
 import { generateOpsReply } from '@/lib/ai/ops-assistant'
 import { transcribeAudio } from '@/lib/ai/audio'
+import { logAiUsage } from '@/lib/ai/usage'
 import { sendTelegramChatAction, sendTelegramMessage } from '@/lib/telegram/send'
 import { downloadTelegramVoice, TelegramFileError, type TelegramVoice } from '@/lib/telegram/files'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import type { ChatMessage } from '@/lib/ai/types'
 import { isModuleEnabled, type EnabledModules } from '@/lib/modules'
+import { readTelegramBotToken, telegramWebhookSecretMatches } from '@/lib/telegram/secrets'
+import { beginOpsTurn, hydrateOpsConfirmations, persistOpsConfirmations } from '@/lib/telegram/ops-confirmations'
 
 // ============================================================
 // POST /api/telegram/webhook/[accountId]
@@ -20,7 +23,9 @@ import { isModuleEnabled, type EnabledModules } from '@/lib/modules'
 // session — so every guardrail described in the plan lives here:
 //
 //   1. `X-Telegram-Bot-Api-Secret-Token` must match the account's
-//      stored `telegram_webhook_secret`, or the request is a no-op.
+//      stored `telegram_webhook_secret` (a sha256 hash, or a legacy
+//      plaintext value; compared in constant time), or the request is
+//      a no-op.
 //   2. The update's `chat.id` must match `telegram_chat_id` — the one
 //      chat the account owner themselves verified via "Detectar chat"
 //      in Settings — or the request is a no-op. This is the actual
@@ -32,8 +37,12 @@ import { isModuleEnabled, type EnabledModules } from '@/lib/modules'
 // `telegram_voice`): it is transcribed with Whisper on the system's
 // OpenAI key (`config.transcriptionApiKey`: embeddings key, else the
 // OpenAI chat key, the account's or the platform's) and the
-// reply quotes what was understood. With `telegram_agenda` on, the
-// assistant can also book, move and cancel appointments.
+// reply quotes what was understood; each transcription is logged in
+// `ai_usage_log` (whisper-1, no token counts). With `telegram_agenda` on,
+// the assistant can also book, move and cancel appointments, but only in
+// a private chat (in a group anyone in it could write as "the owner's
+// chat"), and destructive changes wait for the owner's yes in their next
+// message (src/lib/telegram/ops-confirmations.ts).
 //
 // Every failure mode above (bad secret, unknown account, disabled,
 // wrong chat) responds 200 with no body and no further action —
@@ -46,7 +55,7 @@ const MAX_MESSAGE_LENGTH = 2000
 
 interface TelegramUpdate {
   message?: {
-    chat?: { id?: number | string }
+    chat?: { id?: number | string; type?: string }
     text?: string
     caption?: string
     voice?: TelegramVoice
@@ -62,6 +71,22 @@ const VOICE_EMPTY = 'No entendí nada en esa nota de voz. ¿Me la repites o me l
 
 function ok(): NextResponse {
   return new NextResponse(null, { status: 200 })
+}
+
+/** Owner-assistant history: rows read and characters kept (~25k tokens). */
+const TELEGRAM_HISTORY_ROWS = 400
+const TELEGRAM_HISTORY_CHARS = 100_000
+
+/** Newest-first rows until the character budget; the newest always stays. */
+function withinBudget<T extends { content: string }>(rows: T[], budget: number): T[] {
+  const out: T[] = []
+  let used = 0
+  for (const row of rows) {
+    used += row.content.length
+    if (out.length > 0 && used > budget) break
+    out.push(row)
+  }
+  return out
 }
 
 export async function POST(
@@ -83,8 +108,9 @@ export async function POST(
     if (error || !account) return ok()
     if (!account.telegram_admin_chat_enabled) return ok()
     if (!isModuleEnabled(account.enabled_modules as EnabledModules | null, 'telegram')) return ok()
-    if (!account.telegram_webhook_secret || account.telegram_webhook_secret !== secretHeader) return ok()
-    if (!account.telegram_bot_token || !account.telegram_chat_id) return ok()
+    if (!telegramWebhookSecretMatches(account.telegram_webhook_secret, secretHeader)) return ok()
+    const botToken = readTelegramBotToken(account.telegram_bot_token)
+    if (!botToken || !account.telegram_chat_id) return ok()
 
     let update: TelegramUpdate
     try {
@@ -101,8 +127,9 @@ export async function POST(
     const voice = !typed ? (message.voice ?? message.audio) : undefined
     if (!typed && !voice?.file_id) return ok()
 
-    const botToken = account.telegram_bot_token
     const chatIdStr = account.telegram_chat_id
+    // Agenda writes only in the owner's private chat with the bot.
+    const privateChat = message.chat?.type === 'private'
     const modules = account.enabled_modules as EnabledModules | null
 
     if (voice && !isModuleEnabled(modules, 'telegram_voice')) {
@@ -138,6 +165,16 @@ export async function POST(
       try {
         const audio = await downloadTelegramVoice(botToken, voice)
         text = (await transcribeAudio(voiceKey, audio)).trim()
+        // Whisper bills by the minute, not by tokens: one row per
+        // transcription, best-effort (logAiUsage never throws).
+        await logAiUsage(db, {
+          accountId,
+          conversationId: null,
+          mode: 'auto_reply',
+          provider: 'openai',
+          model: 'whisper-1',
+          usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        })
       } catch (err) {
         console.error('[telegram admin webhook] voice note failed:', err)
         const tooLong = err instanceof TelegramFileError && err.code !== 'download_failed'
@@ -152,17 +189,25 @@ export async function POST(
 
     const truncated = text.slice(0, MAX_MESSAGE_LENGTH)
 
+    // The owner's conversation with the assistant, newest back until the
+    // character budget (no fixed turn count), so earlier requests and
+    // pending items stay in view.
     const { data: pastTurns } = await db
       .from('telegram_admin_turns')
       .select('role, content')
       .eq('account_id', accountId)
       .order('created_at', { ascending: false })
-      .limit(20)
-    const history: ChatMessage[] = (pastTurns ?? [])
-      .slice()
+      .limit(TELEGRAM_HISTORY_ROWS)
+    const history: ChatMessage[] = withinBudget(
+      (pastTurns ?? []) as { role: string; content: string }[],
+      TELEGRAM_HISTORY_CHARS,
+    )
       .reverse()
-      .map((t: { role: string; content: string }) => ({ role: t.role as 'user' | 'assistant', content: t.content }))
+      .map((t) => ({ role: t.role as 'user' | 'assistant', content: t.content }))
 
+    const agenda = isModuleEnabled(modules, 'telegram_agenda') && privateChat
+    // A "¿confirmas?" asked before a restart is still pending.
+    if (agenda) await hydrateOpsConfirmations(db, accountId)
     let replyText: string
     try {
       const result = await generateOpsReply({
@@ -171,9 +216,14 @@ export async function POST(
         config,
         history,
         userMessage: truncated,
-        agenda: isModuleEnabled(modules, 'telegram_agenda'),
+        agenda,
+        groupChat: !privateChat,
+        // Every owner message is a new turn: an action asked about in
+        // this one can only be confirmed by the next.
+        ...(agenda ? { turn: beginOpsTurn(accountId, truncated) } : {}),
       })
       replyText = result.text
+      if (agenda) await persistOpsConfirmations(db, accountId)
     } catch (err) {
       console.error('[telegram admin webhook] generateOpsReply failed:', err)
       await sendTelegramMessage({

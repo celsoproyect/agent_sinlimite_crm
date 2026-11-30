@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookingReference, normalizeReference, phonesMatch, referenceMatches } from './reference'
+import { bookingReference, normalizeReference, phonesMatch, phonesMatchStrict, referenceMatches } from './reference'
 
 const ID = '3f9a2c1e-1111-4000-8000-000000000000'
 
@@ -44,5 +44,15 @@ describe('phonesMatch', () => {
     expect(phonesMatch('', '8095551234')).toBe(false)
     expect(phonesMatch('8095551234', '8295551234')).toBe(false)
     expect(phonesMatch('123', '123')).toBe(false)
+  })
+})
+
+describe('phonesMatchStrict', () => {
+  it('needs the same full number, at least 10 digits', () => {
+    expect(phonesMatchStrict('+1 809-555-1234', '8095551234')).toBe(true)
+    expect(phonesMatchStrict('8095551234', '8295551234')).toBe(false)
+    expect(phonesMatchStrict('5551234', '8095551234')).toBe(false)
+    expect(phonesMatchStrict('5551234', '5551234')).toBe(false)
+    expect(phonesMatchStrict(null, '8095551234')).toBe(false)
   })
 })

@@ -61,3 +61,16 @@ export function phonesMatch(a: string | null | undefined, b: string | null | und
   const n = Math.min(10, da.length, db.length)
   return da.slice(-n) === db.slice(-n)
 }
+
+/**
+ * Same full number, for a phone the customer only TYPED (not one the
+ * channel verified): both sides need at least 10 digits and the last 10
+ * must be equal. Unlike `phonesMatch`, a short fragment ("5551234")
+ * never matches somebody else's full number.
+ */
+export function phonesMatchStrict(a: string | null | undefined, b: string | null | undefined): boolean {
+  const da = phoneDigits(a)
+  const db = phoneDigits(b)
+  if (da.length < 10 || db.length < 10) return false
+  return da.slice(-10) === db.slice(-10)
+}

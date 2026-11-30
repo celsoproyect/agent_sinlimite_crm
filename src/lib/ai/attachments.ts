@@ -61,6 +61,21 @@ export async function listAttachments(
 }
 
 /**
+ * The model's search text made safe for a PostgREST `.or()` filter:
+ * commas and parentheses would add or close filter clauses, `%`/`*` are
+ * wildcards, quotes and backslashes are escapes. They're dropped (as
+ * spaces) and runs of spaces collapse, so "corte, (barba)" still finds
+ * "corte barba" and nothing can widen the filter.
+ */
+export function catalogSearchTerm(query: string): string {
+  return query
+    .replace(/[,()%*"'\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100)
+}
+
+/**
  * Search the account's attachment catalog by name/description for the
  * `send_attachment` tool — best-effort like knowledge retrieval: any
  * failure degrades to `[]` rather than throwing into the draft/auto-reply
@@ -72,7 +87,7 @@ export async function searchAttachments(
   query: string,
   k = 3,
 ): Promise<AttachmentMatch[]> {
-  const q = query.trim()
+  const q = catalogSearchTerm(query)
   if (!q) return []
   try {
     const { data, error } = await db

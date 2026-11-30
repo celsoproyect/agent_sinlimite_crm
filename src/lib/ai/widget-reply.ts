@@ -1,9 +1,10 @@
+import { loadCustomerMemory } from './customer-memory'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadAiConfig } from './config'
 import { buildConversationContext } from './context'
 import { retrieveKnowledge, retrieveKnowledgeFromKb, getKnowledgeBaseRoster } from './knowledge'
 import { getAttachmentRoster } from './attachments'
-import { applyLeadCapture, getCustomFieldRoster, getLeadPipelineStages } from './custom-fields'
+import { aiLeadStages, applyLeadCapture, getCustomFieldRoster, getLeadPipelineStages } from './custom-fields'
 import {
   bookingEnabled,
   cancelAiBooking,
@@ -110,7 +111,7 @@ export async function generateWidgetReply(args: WidgetReplyArgs): Promise<Widget
   if (!acctLimit.success) return { ok: false, reason: 'rate_limited' }
 
   const widgetBooking = await accountModuleEnabled(db, accountId, 'widget_booking')
-  const [knowledge, knowledgeBases, bookingAvailable, businessHoursSummary, customFieldRoster, leadStageRoster, clinic, venue, attachmentRoster] = await Promise.all([
+  const [knowledge, knowledgeBases, bookingAvailable, businessHoursSummary, customFieldRoster, leadStageRoster, clinic, venue, attachmentRoster, customerMemory] = await Promise.all([
     retrieveKnowledge(db, accountId, config, latestUserMessage(messages)),
     getKnowledgeBaseRoster(db, accountId),
     // Saved hours, the agenda module AND the widget_booking module on.
@@ -127,12 +128,15 @@ export async function generateWidgetReply(args: WidgetReplyArgs): Promise<Widget
     // Catalog names only (no send_attachment here), so "what do you
     // offer?" lists the full catalog in the widget too.
     getAttachmentRoster(db, accountId),
+    // Notes (authorizations, pending items) and upcoming bookings.
+    loadCustomerMemory(db, accountId, contactId),
   ])
   const venueOn = !!(venue.restaurant || venue.events)
   const customFieldNames = customFieldRoster.map((f) => f.field_name)
-  const leadStageNames = leadStageRoster.map((s) => s.name)
+  // Never a "won" stage: only a person closes a sale (aiLeadStages).
+  const leadStageNames = aiLeadStages(leadStageRoster).map((s) => s.name)
 
-  const systemPrompt = buildSystemPrompt({
+  const basePrompt = buildSystemPrompt({
     userPrompt: config.systemPrompt,
     mode: 'auto_reply',
     knowledge,
@@ -155,6 +159,7 @@ export async function generateWidgetReply(args: WidgetReplyArgs): Promise<Widget
     sentimentCaptureAvailable: true,
     qualification: qualificationSetup?.options ?? null,
   })
+  const systemPrompt = customerMemory ? [basePrompt, customerMemory].join('\n\n') : basePrompt
 
   const {
     text,
@@ -183,13 +188,23 @@ export async function generateWidgetReply(args: WidgetReplyArgs): Promise<Widget
       : undefined,
     clinicTool: bookingAvailable && clinic ? clinicSearchTool(clinic) : undefined,
     bookAppointment: bookingAvailable
-      ? (appointment) => confirmAiBooking(db, { accountId, contactId, conversationId, appointment, directory: clinic })
+      ? (appointment) =>
+          confirmAiBooking(db, {
+            accountId,
+            contactId,
+            conversationId,
+            appointment,
+            directory: clinic,
+            properties: venue.realEstate?.properties ?? null,
+          })
       : undefined,
     venueTools: venueTools(db, venue, { accountId, contactId, conversationId, write: true }),
     manageAppointments:
       bookingAvailable || venueOn
       ? {
-          find: ({ phone }) => findCustomerBookings(db, { accountId, contactId, phone, directory: clinic }),
+          // The widget verifies no phone: bookings made with a typed phone
+          // from another chat need their reference code.
+          find: ({ phone, reference }) => findCustomerBookings(db, { accountId, contactId, phone, reference, directory: clinic }),
           reschedule: (a) =>
             rescheduleAiBooking(db, { accountId, contactId, conversationId, ...a, directory: clinic, restaurant: venue.restaurant }),
           cancel: (a) => cancelAiBooking(db, { accountId, contactId, conversationId, ...a, directory: clinic }),

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ForbiddenError } from '@/lib/auth/account'
 import { __resetRateLimitForTests } from '@/lib/rate-limit'
+import { telegramWebhookSecretMatches } from '@/lib/telegram/secrets'
 
 let accountRow: Record<string, unknown> | null = {
   telegram_bot_token: 'tok-1',
@@ -90,7 +91,12 @@ describe('POST /api/telegram/admin-chat', () => {
     expect(updatePayloads).toEqual([
       { telegram_admin_chat_enabled: true, telegram_webhook_secret: expect.any(String) },
     ])
-    expect((updatePayloads[0].telegram_webhook_secret as string)).toHaveLength(64)
+    // Only the hash is stored; Telegram gets the plaintext secret.
+    const stored = updatePayloads[0].telegram_webhook_secret as string
+    expect(stored).toMatch(/^sha256:[0-9a-f]{64}$/)
+    const sent = (setTelegramWebhook.mock.calls as unknown as [{ secretToken: string }][])[0][0].secretToken
+    expect(stored).not.toContain(sent)
+    expect(telegramWebhookSecretMatches(stored, sent)).toBe(true)
   })
 
   it('maps a Telegram setWebhook failure to a 502 without enabling the toggle', async () => {

@@ -18,16 +18,43 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
  * CSP ships as `Content-Security-Policy-Report-Only` so the browser
  * surfaces violations in the console without blocking anything — once
  * we have confidence nothing legit trips it (two deploys, a pass on
- * every route), flip the key to `Content-Security-Policy` to enforce.
+ * every route: inbox, Canales → WhatsApp Embedded Signup, /signup with
+ * Turnstile, Agenda → Google Calendar), set `CSP_ENFORCE=true` to send
+ * the same policy as `Content-Security-Policy`. Headers are baked into
+ * the build (routes manifest), so the variable is read at BUILD time:
+ * it is a Docker build arg and changing it needs a rebuild.
+ *
+ * Production builds drop 'unsafe-eval' (Next only needs it in dev for
+ * fast refresh); a library that still evals shows up as a report-only
+ * violation in the console before enforcement is turned on.
  *
  * The rest of the headers are straight blocks, safe to enforce today:
  *   - HSTS: only meaningful on HTTPS (no-op on http://localhost).
  *   - X-Content-Type-Options / X-Frame-Options / Referrer-Policy:
  *     baseline OWASP hardening, no behavioural cost.
- *   - Permissions-Policy: we don't use camera / microphone / etc, so
- *     deny them. A supply-chain compromise or a forgotten plugin
- *     can't silently opt back in.
+ *   - Permissions-Policy: deny camera / geolocation / etc (microphone
+ *     stays same-origin for the inbox's voice notes). A supply-chain
+ *     compromise or a forgotten plugin can't silently opt back in.
  */
+const IS_PROD = process.env.NODE_ENV === "production";
+const CSP_HEADER = process.env.CSP_ENFORCE === "true"
+  ? "Content-Security-Policy"
+  : "Content-Security-Policy-Report-Only";
+
+/** The configured Supabase origin (https + wss), for a custom domain or
+ *  a self-hosted project that isn't on *.supabase.co. */
+function supabaseOrigins(): { http: string; ws: string } | null {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    if (url.hostname.endsWith(".supabase.co")) return null;
+    const ws = `${url.protocol === "http:" ? "ws:" : "wss:"}//${url.host}`;
+    return { http: url.origin, ws };
+  } catch {
+    return null;
+  }
+}
+const SUPABASE_EXTRA = supabaseOrigins();
+
 const SECURITY_HEADERS = [
   {
     key: "Strict-Transport-Security",
@@ -45,34 +72,42 @@ const SECURITY_HEADERS = [
     value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
   },
   {
-    key: "Content-Security-Policy-Report-Only",
+    // Enforced only with CSP_ENFORCE=true at build time (see above).
+    key: CSP_HEADER,
     value: [
       "default-src 'self'",
       // Next.js needs 'unsafe-inline' for its inline hydration script
-      // and 'unsafe-eval' in dev + some production optimisations.
+      // and 'unsafe-eval' only in dev (dropped in production builds).
       // Nonce-based CSP is a later project.
       // connect.facebook.net: the Facebook JS SDK that opens WhatsApp
       // Embedded Signup in Canales → WhatsApp.
       // challenges.cloudflare.com: the Turnstile captcha on /signup.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net https://challenges.cloudflare.com",
+      "script-src 'self' 'unsafe-inline'" +
+        (IS_PROD ? "" : " 'unsafe-eval'") +
+        " https://connect.facebook.net https://challenges.cloudflare.com",
       // Tailwind + inline style attributes on lots of components.
       "style-src 'self' 'unsafe-inline'",
       // Supabase public-bucket avatars, contact avatars (arbitrary
       // https URLs paste-able from the UI), OG images, data URLs for
       // tiny inline assets.
       "img-src 'self' data: blob: https:",
-      // Outbound media previews (blob: from MediaRecorder + file picker)
-      // and Supabase public-bucket audio/video the inbox renders.
-      "media-src 'self' blob: https://*.supabase.co",
+      // Outbound media previews (blob: from MediaRecorder + file picker),
+      // Supabase public-bucket audio/video the inbox renders, and the
+      // Meta CDN links kept when a mirror failed (any https, like img).
+      "media-src 'self' blob: https:",
       "font-src 'self' data:",
-      // Supabase REST + realtime (WSS). All Meta API calls happen
-      // server-side, so graph.facebook.com does not belong here.
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com",
+      // Supabase REST + realtime (WSS). Meta API calls happen server-
+      // side; facebook.com is only the FB SDK's own login-status calls
+      // (Embedded Signup).
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com" +
+        " https://connect.facebook.net https://www.facebook.com https://*.facebook.com" +
+        (SUPABASE_EXTRA ? ` ${SUPABASE_EXTRA.http} ${SUPABASE_EXTRA.ws}` : ""),
       // Embedded Signup's popup talks back through facebook.com frames.
       "frame-src 'self' https://www.facebook.com https://*.facebook.com https://challenges.cloudflare.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
+      "object-src 'none'",
     ].join("; "),
   },
 ] as const;

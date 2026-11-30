@@ -66,7 +66,11 @@ vi.mock('@/lib/telegram/files', async (importOriginal) => ({
 const { transcribeAudio } = vi.hoisted(() => ({ transcribeAudio: vi.fn() }))
 vi.mock('@/lib/ai/audio', () => ({ transcribeAudio }))
 
+const { logAiUsage } = vi.hoisted(() => ({ logAiUsage: vi.fn(async () => undefined) }))
+vi.mock('@/lib/ai/usage', () => ({ logAiUsage }))
+
 import { POST } from './route'
+import { encryptTelegramBotToken, hashTelegramWebhookSecret } from '@/lib/telegram/secrets'
 
 function post(
   body: unknown,
@@ -84,8 +88,9 @@ function post(
   )
 }
 
-const UPDATE = { message: { chat: { id: 999 }, text: '¿cuántas citas hubo esta semana?' } }
-const VOICE_UPDATE = { message: { chat: { id: 999 }, voice: { file_id: 'f1', duration: 4, mime_type: 'audio/ogg' } } }
+const UPDATE = { message: { chat: { id: 999, type: 'private' }, text: '¿cuántas citas hubo esta semana?' } }
+const GROUP_UPDATE = { message: { chat: { id: 999, type: 'group' }, text: 'cancela la cita de mañana' } }
+const VOICE_UPDATE = { message: { chat: { id: 999, type: 'private' }, voice: { file_id: 'f1', duration: 4, mime_type: 'audio/ogg' } } }
 
 describe('POST /api/telegram/webhook/[accountId]', () => {
   beforeEach(() => {
@@ -122,6 +127,21 @@ describe('POST /api/telegram/webhook/[accountId]', () => {
     const res = await post(UPDATE, { secret: 'wrong-secret' })
     expect(res.status).toBe(200)
     expect(sendTelegramMessage).not.toHaveBeenCalled()
+    expect(generateOpsReply).not.toHaveBeenCalled()
+  })
+
+  it('accepts the hashed secret and the encrypted token (rows saved since the fix)', async () => {
+    account = {
+      ...ACCOUNT_BASE,
+      telegram_webhook_secret: hashTelegramWebhookSecret('the-secret'),
+      telegram_bot_token: encryptTelegramBotToken('bot-token'),
+    }
+    await post(UPDATE)
+    expect(generateOpsReply).toHaveBeenCalled()
+    expect(sendTelegramMessage).toHaveBeenCalledWith(expect.objectContaining({ botToken: 'bot-token' }))
+
+    generateOpsReply.mockClear()
+    await post(UPDATE, { secret: 'wrong-secret' })
     expect(generateOpsReply).not.toHaveBeenCalled()
   })
 
@@ -251,6 +271,20 @@ describe('POST /api/telegram/webhook/[accountId]', () => {
     expect(generateOpsReply).toHaveBeenCalledWith(expect.objectContaining({ agenda: false }))
   })
 
+  it('opens a confirmation turn for each owner message in the private chat', async () => {
+    await post(UPDATE)
+    expect(generateOpsReply).toHaveBeenCalledWith(
+      expect.objectContaining({ turn: expect.objectContaining({ accountId: ACCOUNT_ID, userMessage: UPDATE.message.text }) }),
+    )
+  })
+
+  it('keeps a group chat read-only (the prompt explains why) but still answers', async () => {
+    await post(GROUP_UPDATE)
+    expect(generateOpsReply).toHaveBeenCalledWith(expect.objectContaining({ agenda: false, groupChat: true }))
+    expect(generateOpsReply.mock.calls[0][0]).not.toHaveProperty('turn')
+    expect(sendTelegramMessage).toHaveBeenCalledWith(expect.objectContaining({ chatId: '999' }))
+  })
+
   it('transcribes a voice note, answers it and quotes what it understood', async () => {
     loadAiConfig.mockResolvedValue({ provider: 'openai', model: 'gpt-test', apiKey: 'sk-test', embeddingsApiKey: 'sk-emb' })
     await post(VOICE_UPDATE)
@@ -258,6 +292,10 @@ describe('POST /api/telegram/webhook/[accountId]', () => {
     expect(transcribeAudio).toHaveBeenCalledWith('sk-emb', expect.objectContaining({ contentType: 'audio/ogg' }))
     expect(generateOpsReply).toHaveBeenCalledWith(expect.objectContaining({ userMessage: 'agéndame una reunión mañana a las 3' }))
     expect(insertedTurns[0]).toEqual({ account_id: ACCOUNT_ID, role: 'user', content: 'agéndame una reunión mañana a las 3' })
+    expect(logAiUsage).toHaveBeenCalledWith(
+      currentDb,
+      expect.objectContaining({ accountId: ACCOUNT_ID, conversationId: null, provider: 'openai', model: 'whisper-1' }),
+    )
     expect(sendTelegramMessage).toHaveBeenCalledWith({
       botToken: 'bot-token',
       chatId: '999',

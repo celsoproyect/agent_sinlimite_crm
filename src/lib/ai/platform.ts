@@ -113,22 +113,47 @@ export function businessMonthStart(now: Date = new Date()): Date {
   return businessLocalToInstant(`${today.slice(0, 7)}-01`, '00:00')
 }
 
-/** AI replies (logged LLM runs) the account spent this business month. */
+/**
+ * AI replies (logged LLM runs) the account spent this business month,
+ * or null when the count could not be read (after one retry). Callers
+ * that enforce a cap must treat null as "unknown", never as zero.
+ */
+export async function tryCountAiRunsThisMonth(
+  db: SupabaseClient,
+  accountId: string,
+  now: Date = new Date(),
+): Promise<number | null> {
+  const since = businessMonthStart(now).toISOString()
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const { count, error } = await db
+        .from('ai_usage_log')
+        .select('id', { count: 'exact', head: true })
+        .eq('account_id', accountId)
+        .gte('created_at', since)
+      if (!error) return count ?? 0
+      console.error(`[ai platform] usage count failed (attempt ${attempt}):`, error.message)
+    } catch (err) {
+      console.error(
+        `[ai platform] usage count threw (attempt ${attempt}):`,
+        err instanceof Error ? err.message : err,
+      )
+    }
+  }
+  return null
+}
+
+/**
+ * AI replies the account spent this business month, for display (usage
+ * bars, super admin). 0 when the count can't be read; enforcement goes
+ * through `loadAiQuota`, which fails closed instead.
+ */
 export async function countAiRunsThisMonth(
   db: SupabaseClient,
   accountId: string,
   now: Date = new Date(),
 ): Promise<number> {
-  const { count, error } = await db
-    .from('ai_usage_log')
-    .select('id', { count: 'exact', head: true })
-    .eq('account_id', accountId)
-    .gte('created_at', businessMonthStart(now).toISOString())
-  if (error) {
-    console.error('[ai platform] usage count failed:', error.message)
-    return 0
-  }
-  return count ?? 0
+  return (await tryCountAiRunsThisMonth(db, accountId, now)) ?? 0
 }
 
 export interface AiQuota {
@@ -149,6 +174,15 @@ export async function loadAiQuota(accountId: string): Promise<AiQuota> {
   const { limits } = await loadPlanSnapshot(accountId)
   const limit = limits.ai_replies
   if (limit === null) return { limit: null, used: 0, exceeded: false }
-  const used = await countAiRunsThisMonth(admin, accountId)
+  const used = await tryCountAiRunsThisMonth(admin, accountId)
+  if (used === null) {
+    // Fail closed: an account with a finite cap could otherwise run
+    // unmetered while the usage table is unreadable. Only this call is
+    // refused; the next message checks again.
+    console.error(
+      `[ai platform] CRITICAL: AI usage for account ${accountId} is unreadable; treating its monthly limit (${limit}) as reached for this run.`,
+    )
+    return { limit, used: limit, exceeded: true }
+  }
   return { limit, used, exceeded: used >= limit }
 }

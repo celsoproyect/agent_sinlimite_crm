@@ -12,6 +12,7 @@ import {
 } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { verifyMetaWebhookSignatureAny } from '@/lib/whatsapp/webhook-signature'
+import { safeEqual } from '@/lib/security/safe-compare'
 import { runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
@@ -146,7 +147,7 @@ export async function GET(request: Request) {
     // the app, not per number). Checked first; the per-row tokens below
     // keep working for numbers connected by hand.
     const appToken = whatsappAppVerifyToken()
-    if (appToken && verifyToken === appToken) {
+    if (appToken && safeEqual(verifyToken, appToken)) {
       return new Response(challenge, {
         status: 200,
         headers: { 'Content-Type': 'text/plain' },
@@ -174,7 +175,7 @@ export async function GET(request: Request) {
     for (const config of configs) {
       if (!config.verify_token) continue
       try {
-        if (decrypt(config.verify_token) === verifyToken) {
+        if (safeEqual(decrypt(config.verify_token), verifyToken)) {
           matchedConfig = config
           break
         }

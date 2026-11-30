@@ -20,7 +20,8 @@ vi.mock('./knowledge', () => ({
   retrieveKnowledge: h.retrieveKnowledge,
   getKnowledgeBaseRoster: h.getKnowledgeBaseRoster,
 }))
-vi.mock('./custom-fields', () => ({
+vi.mock('./custom-fields', async (importOriginal) => ({
+  aiLeadStages: (await importOriginal<typeof import('./custom-fields')>()).aiLeadStages,
   getCustomFieldRoster: h.getCustomFieldRoster,
   getLeadPipelineStages: h.getLeadPipelineStages,
   applyLeadCapture: h.applyLeadCapture,

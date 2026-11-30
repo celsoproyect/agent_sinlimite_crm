@@ -1,5 +1,6 @@
 import { NextResponse, after } from 'next/server'
 import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
+import { safeEqual } from '@/lib/security/safe-compare'
 import { processMessengerWebhook } from '@/lib/messenger/inbound'
 import type { MessengerWebhookBody } from '@/lib/messenger/webhook'
 import { logMetaError } from '@/lib/meta/log'
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
   if (
     searchParams.get('hub.mode') === 'subscribe' &&
     expected &&
-    searchParams.get('hub.verify_token') === expected &&
+    safeEqual(searchParams.get('hub.verify_token'), expected) &&
     searchParams.get('hub.challenge')
   ) {
     return new Response(searchParams.get('hub.challenge'), { status: 200, headers: { 'Content-Type': 'text/plain' } })

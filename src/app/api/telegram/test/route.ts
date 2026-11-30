@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse, UnauthorizedError, ForbiddenError } from '@/lib/auth/account'
 import { accountModuleEnabled } from '@/lib/modules-server'
 import { sendTelegramMessage } from '@/lib/telegram/send'
+import { readTelegramBotToken } from '@/lib/telegram/secrets'
 
 // "Send test message" button on the Channels settings UI — confirms
 // the saved bot token + chat id actually work before the admin turns
@@ -19,12 +20,13 @@ export async function POST(): Promise<NextResponse> {
       .eq('id', accountId)
       .single()
 
-    if (error || !account?.telegram_bot_token || !account?.telegram_chat_id) {
+    const botToken = readTelegramBotToken(account?.telegram_bot_token)
+    if (error || !botToken || !account?.telegram_chat_id) {
       return NextResponse.json({ error: 'Primero guarda el token y detecta el chat.' }, { status: 400 })
     }
 
     await sendTelegramMessage({
-      botToken: account.telegram_bot_token,
+      botToken,
       chatId: account.telegram_chat_id,
       text: '✅ CRM: este chat recibirá tus notificaciones de nuevos leads.',
     })

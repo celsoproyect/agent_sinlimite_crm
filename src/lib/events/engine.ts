@@ -3,6 +3,7 @@ import type { EventHall, EventPackage, EventSettings, EventStatus } from '@/type
 import { accountModuleEnabled } from '@/lib/modules-server'
 import { businessLocalToInstant, businessTime, businessToday, businessWeekday } from '@/lib/business-timezone'
 import { addDaysISO } from '@/lib/bookings/ranges'
+import { aiBookingCapError } from '@/lib/bookings/ai-limits'
 import { bookingReference } from '@/lib/bookings/reference'
 import { holidayOn, loadBookingSettings, type BookingSettingsRow } from '@/lib/ai/booking'
 import { notifyOwner } from '@/lib/telegram/send'
@@ -343,6 +344,12 @@ export async function requestEvent(
       if (!window || start < window.open || end > window.close) {
         return { requested: false, error: 'the hall is not available at those hours: check availability first' }
       }
+    }
+    // The AI may only hold a few upcoming bookings per contact/phone
+    // (ai-limits); the team's own reservations are never capped.
+    if (!args.createdBy && !args.isSample) {
+      const capError = await aiBookingCapError(db, { accountId, contactId: args.contactId, customerPhone: input.customerPhone })
+      if (capError) return { requested: false, error: capError }
     }
     const busy = await loadHallBusy(db, accountId, start - 86_400_000, end + 86_400_000)
     if (!busy) return { requested: false, error: 'the request could not be saved' }

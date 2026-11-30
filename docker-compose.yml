@@ -12,6 +12,9 @@ services:
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
         NEXT_PUBLIC_APP_LOCALE: ${NEXT_PUBLIC_APP_LOCALE:-es}
+        # true = enforce the Content-Security-Policy (default: report-only).
+        # Security headers are baked at build time, so this is a build arg.
+        CSP_ENFORCE: ${CSP_ENFORCE:-}
     # Runtime (server-only) secrets are read via ${VAR} substitution
     # rather than `env_file: .env.local` — the latter requires a real
     # file at that path relative to the compose file, which breaks on
@@ -38,6 +41,7 @@ services:
       WHATSAPP_TEMPLATES_DRY_RUN: ${WHATSAPP_TEMPLATES_DRY_RUN:-}
       AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-}
       AI_CONTEXT_MESSAGE_LIMIT: ${AI_CONTEXT_MESSAGE_LIMIT:-}
+      AI_CONTEXT_CHAR_BUDGET: ${AI_CONTEXT_CHAR_BUDGET:-}
       # Only the variables listed here reach the app: a new
       # process.env.X in src/ needs its line here too.
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
@@ -54,6 +58,16 @@ services:
       # Public trial signup captcha (Cloudflare Turnstile). See .env.example.
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
+      WIDGET_IP_MESSAGES_PER_MINUTE: ${WIDGET_IP_MESSAGES_PER_MINUTE:-}
+      WIDGET_IP_MESSAGES_PER_DAY: ${WIDGET_IP_MESSAGES_PER_DAY:-}
+      WIDGET_NEW_VISITORS_PER_IP_HOUR: ${WIDGET_NEW_VISITORS_PER_IP_HOUR:-}
+      WIDGET_NEW_VISITORS_PER_HOUR: ${WIDGET_NEW_VISITORS_PER_HOUR:-}
+      WIDGET_AI_REPLIES_PER_CONTACT_DAY: ${WIDGET_AI_REPLIES_PER_CONTACT_DAY:-}
+      INSTAGRAM_AI_COMMENTS_PER_HOUR: ${INSTAGRAM_AI_COMMENTS_PER_HOUR:-}
+      INSTAGRAM_AI_COMMENTS_PER_USER_DAY: ${INSTAGRAM_AI_COMMENTS_PER_USER_DAY:-}
+      ONBOARDING_AI_MAX_REPLIES_PER_CONVERSATION: ${ONBOARDING_AI_MAX_REPLIES_PER_CONVERSATION:-}
       # WhatsApp Tech Provider (Embedded Signup, app transition, direct
       # system-user token for the own number). See .env.example.
       META_WA_ES_CONFIG_ID: ${META_WA_ES_CONFIG_ID:-}

@@ -9,6 +9,7 @@ import {
   businessWeekday,
 } from '@/lib/business-timezone'
 import { addDaysISO } from '@/lib/bookings/ranges'
+import { aiBookingCapError } from '@/lib/bookings/ai-limits'
 import { bookingReference, phonesMatch } from '@/lib/bookings/reference'
 import { holidayOn, loadBookingSettings, type BookingSettingsRow } from '@/lib/ai/booking'
 import { preferReal } from '@/lib/samples/prefer-real'
@@ -427,6 +428,12 @@ export async function confirmTableReservation(
       }
     }
 
+    // The AI may only hold a few upcoming bookings per contact/phone
+    // (ai-limits); the team's own reservations are never capped.
+    if (!args.createdBy && !args.isSample) {
+      const capError = await aiBookingCapError(db, { accountId, contactId, customerPhone: input.customerPhone })
+      if (capError) return { confirmed: false, error: capError }
+    }
     const held = await loadHeld(db, accountId, start - 86_400_000, start + durationMs + 86_400_000)
     if (!held) return { confirmed: false, error: 'the reservation could not be saved' }
 

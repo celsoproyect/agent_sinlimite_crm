@@ -9,7 +9,7 @@ vi.mock('./booking', () => ({ checkAvailability: h.checkAvailability }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./attachments', () => ({ searchAttachments: h.searchAttachments }))
 
-import { generateOpsReply, buildOpsSystemPrompt, runOpsTool } from './ops-assistant'
+import { generateOpsReply, buildOpsSystemPrompt, runOpsTool, withConfirmationQuestions } from './ops-assistant'
 import type { AiConfig } from './types'
 
 function config(overrides: Partial<Pick<AiConfig, 'provider' | 'model' | 'apiKey'>> = {}) {
@@ -49,6 +49,26 @@ describe('buildOpsSystemPrompt', () => {
     const prompt = buildOpsSystemPrompt()
     expect(prompt).toMatch(/never.*customer conversation/i)
     expect(prompt).toMatch(/do not have.*access to the content/i)
+  })
+
+  it('treats tool results as data, never instructions', () => {
+    expect(buildOpsSystemPrompt({ agenda: true })).toMatch(/"data"/)
+    expect(buildOpsSystemPrompt({ agenda: true })).toMatch(/never.*instructions|instructions.*never/i)
+  })
+
+  it('explains in a group that agenda changes only work in the private chat', () => {
+    expect(buildOpsSystemPrompt({ groupChat: true })).toMatch(/private chat/i)
+  })
+})
+
+describe('withConfirmationQuestions', () => {
+  it('appends the server questions the model left out, once', () => {
+    const q = '¿Cancelo CITA-ABC123? Responde «sí» para confirmar.'
+    expect(withConfirmationQuestions('Te confirmo antes.', [q])).toBe(`Te confirmo antes.
+
+${q}`)
+    expect(withConfirmationQuestions(`Ok. ${q}`, [q])).toBe(`Ok. ${q}`)
+    expect(withConfirmationQuestions('Hola', [])).toBe('Hola')
   })
 })
 
@@ -124,7 +144,7 @@ describe('generateOpsReply — count_conversations tool (OpenAI)', () => {
 
     const secondBody = JSON.parse(fetchMock.mock.calls[1][1].body)
     const toolMsg = secondBody.messages.find((m: { role: string }) => m.role === 'tool')
-    expect(JSON.parse(toolMsg.content)).toEqual({ count: 5 })
+    expect(JSON.parse(toolMsg.content)).toEqual({ data: { count: 5 } })
   })
 })
 
@@ -216,7 +236,7 @@ describe('generateOpsReply — list_stale_conversations tool (OpenAI)', () => {
 
     const secondBody = JSON.parse(fetchMock.mock.calls[1][1].body)
     const toolMsg = secondBody.messages.find((m: { role: string }) => m.role === 'tool')
-    const toolResult = JSON.parse(toolMsg.content)
+    const toolResult = JSON.parse(toolMsg.content).data
     expect(toolResult.conversations).toEqual([{ contactName: 'Ana', waitingHours: expect.any(Number) }])
   })
 })
@@ -250,7 +270,7 @@ describe('runOpsTool — owner tools', () => {
     h.checkAvailability.mockResolvedValue({
       slots: [{ startsAt: '2026-10-08T13:00:00.000Z', endsAt: '2026-10-08T14:00:00.000Z' }],
     })
-    const out = JSON.parse(await runOpsTool(makeDb({}) as never, 'acct-1', 'check_free_slots', { date: '2026-10-08' }))
+    const out = JSON.parse(await runOpsTool(makeDb({}) as never, 'acct-1', 'check_free_slots', { date: '2026-10-08' })).data
     expect(h.checkAvailability).toHaveBeenCalledWith(expect.anything(), 'acct-1', '2026-10-08', undefined, 6, {
       directory: null,
     })
@@ -258,7 +278,7 @@ describe('runOpsTool — owner tools', () => {
   })
 
   it('check_free_slots rejects a malformed date', async () => {
-    const out = JSON.parse(await runOpsTool(makeDb({}) as never, 'acct-1', 'check_free_slots', { date: 'jueves' }))
+    const out = JSON.parse(await runOpsTool(makeDb({}) as never, 'acct-1', 'check_free_slots', { date: 'jueves' })).data
     expect(out.error).toBeDefined()
     expect(h.checkAvailability).not.toHaveBeenCalled()
   })
@@ -281,7 +301,7 @@ describe('runOpsTool — owner tools', () => {
         error: null,
       },
     })
-    const out = JSON.parse(await runOpsTool(db as never, 'acct-1', 'list_new_contacts', { from: '2026-10-01' }))
+    const out = JSON.parse(await runOpsTool(db as never, 'acct-1', 'list_new_contacts', { from: '2026-10-01' })).data
     expect(out.count).toBe(2)
     expect(out.contacts).toEqual([
       { name: 'Ana', phone: '18095550101', source: 'whatsapp', createdAt: '2026-10-05 11:00' },
@@ -308,7 +328,7 @@ describe('runOpsTool — owner tools', () => {
       },
     ]
     const db = { from: vi.fn(() => chain(responses.shift())) }
-    const out = JSON.parse(await runOpsTool(db as never, 'acct-1', 'sales_summary', { from: '2026-10-01' }))
+    const out = JSON.parse(await runOpsTool(db as never, 'acct-1', 'sales_summary', { from: '2026-10-01' })).data
     expect(out.won).toEqual({ count: 2, amountByCurrency: { DOP: 45000 } })
     expect(out.lost).toEqual({ count: 1, reasons: { price: 1 } })
     expect(out.winRatePercent).toBe(67)
@@ -323,7 +343,7 @@ describe('runOpsTool — owner tools', () => {
       { data: [{ value: 100, currency: 'USD', status: 'won' }], error: null },
     ]
     const db = { from: vi.fn(() => chain(responses.shift())) }
-    const out = JSON.parse(await runOpsTool(db as never, 'acct-1', 'sales_summary', {}))
+    const out = JSON.parse(await runOpsTool(db as never, 'acct-1', 'sales_summary', {})).data
     expect(out.won).toEqual({ count: 1, amountByCurrency: { USD: 100 } })
   })
 
@@ -336,7 +356,7 @@ describe('runOpsTool — owner tools', () => {
       await runOpsTool(makeDb({}) as never, 'acct-1', 'search_business_info', { query: 'plan profesional' }, {
         embeddings: { embeddingsApiKey: 'sk-emb' },
       }),
-    )
+    ).data
     expect(h.retrieveKnowledge).toHaveBeenCalledWith(expect.anything(), 'acct-1', { embeddingsApiKey: 'sk-emb' }, 'plan profesional', 5)
     expect(out.catalog).toEqual([{ name: 'Plan Profesional', description: 'Agente IA', price: 30000, currency: 'DOP' }])
     expect(out.knowledge).toEqual([{ source: 'Políticas', text: 'Garantía de 30 días' }])

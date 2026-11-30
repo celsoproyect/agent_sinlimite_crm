@@ -35,6 +35,7 @@ import {
 import { instagramEngineSendChoices, instagramEngineSendMedia, instagramEngineSendText, rememberSentMid } from './send'
 import type { InstagramComment } from './webhook'
 import { safeErrorSummary } from '@/lib/meta/log'
+import { checkRateLimit } from '@/lib/rate-limit'
 import {
   canStillReplyPrivately,
   EXPIRED_PRIVATE_REPLY_ERROR,
@@ -63,6 +64,7 @@ export const DEFAULT_DM_OPENING = '¡Hola! 👋 Gracias por tu comentario. Toca 
 /** Button of a "follow first" rule that has no label of its own. */
 export const DEFAULT_FOLLOW_BUTTON = 'Ya te sigo ✅'
 const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 /** Columns migration 082 adds to the comment log. */
 const LOG_082_COLUMNS = ['ai_category', 'ai_private_reply', 'dm_sent_at', 'source']
 
@@ -304,6 +306,64 @@ async function processComment(
   await updateComment(db, logId, patch)
 }
 
+/** Comments the AI may classify per account per hour (env INSTAGRAM_AI_COMMENTS_PER_HOUR, 0 = no cap). */
+export const AI_COMMENTS_PER_HOUR = 120
+/** Comments of one person the AI may classify per day (env INSTAGRAM_AI_COMMENTS_PER_USER_DAY, 0 = no cap). */
+export const AI_COMMENTS_PER_USER_DAY = 5
+
+/** Pure: the cap from env, the default, or null when switched off. */
+export function aiCommentCap(raw: string | undefined, fallback: number): number | null {
+  const v = raw?.trim().toLowerCase()
+  if (!v) return fallback
+  if (v === '0' || v === 'off' || v === 'false') return null
+  const n = Number(v)
+  return Number.isInteger(n) && n > 0 ? n : fallback
+}
+
+/**
+ * Whether the AI may classify one more comment: every comment costs a
+ * model call, so a flood of comments (or one person commenting over and
+ * over) must not drain the account's monthly AI cap. Counted from the
+ * log (rows the AI classified, survives restarts) AND an in-memory
+ * counter of attempts (also catches calls whose answer was unusable).
+ * Over either cap the AI is skipped; keyword rules still ran before this.
+ */
+async function aiCommentBudgetOk(db: SupabaseClient, accountId: string, igsid: string | null | undefined): Promise<boolean> {
+  const perHour = aiCommentCap(process.env.INSTAGRAM_AI_COMMENTS_PER_HOUR, AI_COMMENTS_PER_HOUR)
+  const perUser = aiCommentCap(process.env.INSTAGRAM_AI_COMMENTS_PER_USER_DAY, AI_COMMENTS_PER_USER_DAY)
+  const now = Date.now()
+  const classified = (since: number, who?: string) => {
+    let q = db
+      .from('instagram_comments')
+      .select('id', { count: 'exact', head: true })
+      .eq('account_id', accountId)
+      .not('ai_category', 'is', null)
+      .gte('created_at', new Date(since).toISOString())
+    if (who) q = q.eq('igsid', who)
+    return q
+  }
+  if (perHour !== null) {
+    const { count, error } = await classified(now - HOUR_MS)
+    if (!error && (count ?? 0) >= perHour) {
+      console.warn(`[instagram] AI comment cap reached for account ${accountId} (${perHour}/hour) — AI skipped.`)
+      return false
+    }
+  }
+  if (perUser !== null && igsid) {
+    const { count, error } = await classified(now - DAY_MS, igsid)
+    if (!error && (count ?? 0) >= perUser) return false
+  }
+  if (perHour !== null && !checkRateLimit(`ig-ai-comments:${accountId}`, { limit: perHour, windowMs: HOUR_MS }).success) {
+    console.warn(`[instagram] AI comment cap reached for account ${accountId} (${perHour}/hour) — AI skipped.`)
+    return false
+  }
+  if (perUser !== null && igsid) {
+    const user = checkRateLimit(`ig-ai-comments:${accountId}:${igsid}`, { limit: perUser, windowMs: DAY_MS })
+    if (!user.success) return false
+  }
+  return true
+}
+
 /** Whether a post lets the AI answer its comments (082; true before it). */
 async function postAllowsAi(db: SupabaseClient, accountId: string, mediaId: string | null): Promise<boolean> {
   if (!mediaId) return true
@@ -331,10 +391,12 @@ async function answerWithAi(
 ): Promise<Record<string, unknown> | null> {
   if (!comment.text.trim()) return null
   if (!(await postAllowsAi(db, conn.accountId, comment.mediaId))) return null
+  if (!(await aiCommentBudgetOk(db, conn.accountId, comment.igsid))) return null
   const offer = ctx.offersOn && comment.mediaId ? await loadPostOffer(db, conn.accountId, comment.mediaId).catch(() => null) : null
   const verdict = await classifyComment(db, {
     accountId: conn.accountId,
     text: comment.text,
+    username: comment.username,
     ownerInstructions: ctx.settings.ai_comments.instructions,
     post: post ? { caption: post.caption, offer: offer?.offer ?? null } : null,
   })

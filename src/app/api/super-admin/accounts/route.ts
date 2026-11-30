@@ -115,6 +115,9 @@ export async function POST(request: Request) {
         full_name: ownerName || businessName,
         must_change_password: true,
       },
+      // The server-side copy (users can't edit app_metadata): the wizard
+      // and the dashboard read this one first (see password-flag.ts).
+      app_metadata: { must_change_password: true },
     })
     if (createErr || !created?.user) {
       const exists =

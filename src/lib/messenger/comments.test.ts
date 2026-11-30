@@ -345,6 +345,8 @@ describe('Instagram stays separate', () => {
 describe('facebookPublicReply', () => {
   it('uses the first name for {{username}}', () => {
     expect(facebookPublicReply(['Hola {{username}}'], 'María José Rodríguez', () => 0)).toBe('Hola María')
+    expect(facebookPublicReply(['Hola {{username}}'], 'www.spam.com/x Pérez', () => 0)).toBe('Hola wwwspamcomx')
+    expect(facebookPublicReply(['Hola {{username}}'], '@otra 555', () => 0)).toBe('Hola otra')
     expect(facebookPublicReply([], 'Ana', () => 0)).toBeNull()
   })
 })

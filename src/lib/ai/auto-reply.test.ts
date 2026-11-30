@@ -542,7 +542,9 @@ describe('dispatchInboundToAiReply — capture side effects', () => {
     expect(h.closeDeal).not.toHaveBeenCalled()
   })
 
-  it('closes the open deal through closeDeal when the stage is a won column', async () => {
+  // A won close is only for the team: a customer saying "I paid" must not
+  // close the sale, so the stage is refused and the deal left untouched.
+  it('refuses to move a deal into a won column', async () => {
     h.loadAiConfig.mockResolvedValue(aiConfig({ leadPipelineId: 'pipe-1' }))
     h.getLeadPipelineStages.mockResolvedValue([
       { id: 'stage-1', name: 'Qualified' },
@@ -552,11 +554,8 @@ describe('dispatchInboundToAiReply — capture side effects', () => {
     h.generateReply.mockResolvedValue({ text: 'Hello!', handoff: false, leadStage: 'Won' })
     await dispatchInboundToAiReply(ARGS)
     expect(h.state.dealInserts).toEqual([])
-    expect(h.state.dealUpdates[0]).not.toHaveProperty('stage_id')
-    expect(h.closeDeal).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ dealId: 'deal-9', status: 'won', stageId: 'stage-2' }),
-    )
+    expect(h.state.dealUpdates).toEqual([])
+    expect(h.closeDeal).not.toHaveBeenCalled()
   })
 
   it('opens a new deal for a returning customer instead of reopening a won one', async () => {

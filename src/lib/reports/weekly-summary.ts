@@ -13,6 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { businessToday, businessTime, businessWeekday } from '@/lib/business-timezone'
 import type { DayRange } from '@/lib/bookings/ranges'
 import { sendTelegramMessage } from '@/lib/telegram/send'
+import { readTelegramBotToken } from '@/lib/telegram/secrets'
 import { formatDuration, formatMoney } from './format'
 import { loadReportOverview, type ReportOverview } from './overview'
 import { presetRange, previousRange } from './range'
@@ -123,6 +124,9 @@ export async function sendDueWeeklySummaries(db: SupabaseClient, now: Date = new
     if (acc.weekly_report_enabled === false) continue
     if (!isModuleEnabled(acc.enabled_modules, 'telegram')) continue
     if (!weeklySummaryDue(now, acc.weekly_report_sent_at)) continue
+    // Encrypted at rest (./telegram/secrets); unreadable = skip, unclaimed.
+    const botToken = readTelegramBotToken(acc.telegram_bot_token)
+    if (!botToken) continue
     try {
       // Claim first so a slow send or a second instance can't double-send.
       const claim = db
@@ -135,7 +139,7 @@ export async function sendDueWeeklySummaries(db: SupabaseClient, now: Date = new
       ).select('id')
       if (!claimed?.length) continue
       const text = await buildWeeklySummary(db, acc.id, acc.name, lastWeekRange(businessToday(now)))
-      await sendTelegramMessage({ botToken: acc.telegram_bot_token!, chatId: acc.telegram_chat_id!, text })
+      await sendTelegramMessage({ botToken, chatId: acc.telegram_chat_id!, text })
       sent += 1
     } catch (err) {
       console.error('[weekly-summary] send failed for account', acc.id, err)

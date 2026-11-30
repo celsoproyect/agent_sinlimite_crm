@@ -1,9 +1,9 @@
-import crypto from 'node:crypto'
 import { NextResponse } from 'next/server'
 
 import { requireRole, toErrorResponse, UnauthorizedError, ForbiddenError } from '@/lib/auth/account'
 import { accountModuleEnabled } from '@/lib/modules-server'
 import { setTelegramWebhook, deleteTelegramWebhook } from '@/lib/telegram/send'
+import { hashTelegramWebhookSecret, newTelegramWebhookSecret, readTelegramBotToken } from '@/lib/telegram/secrets'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 
 // ============================================================
@@ -37,7 +37,8 @@ export async function POST(): Promise<NextResponse> {
       .select('telegram_bot_token, telegram_chat_id')
       .eq('id', accountId)
       .single()
-    if (error || !account?.telegram_bot_token || !account?.telegram_chat_id) {
+    const botToken = readTelegramBotToken(account?.telegram_bot_token)
+    if (error || !botToken || !account?.telegram_chat_id) {
       return NextResponse.json({ error: 'Save a bot token and detect a chat first' }, { status: 400 })
     }
     const base = appUrl()
@@ -45,16 +46,17 @@ export async function POST(): Promise<NextResponse> {
       return NextResponse.json({ error: 'NEXT_PUBLIC_APP_URL / NEXT_PUBLIC_SITE_URL is not configured' }, { status: 500 })
     }
 
-    const secretToken = crypto.randomBytes(32).toString('hex')
+    // Telegram gets the secret; the row keeps only its hash.
+    const secretToken = newTelegramWebhookSecret()
     await setTelegramWebhook({
-      botToken: account.telegram_bot_token,
+      botToken,
       url: `${base}/api/telegram/webhook/${accountId}`,
       secretToken,
     })
 
     const { error: updateErr } = await supabase
       .from('accounts')
-      .update({ telegram_admin_chat_enabled: true, telegram_webhook_secret: secretToken })
+      .update({ telegram_admin_chat_enabled: true, telegram_webhook_secret: hashTelegramWebhookSecret(secretToken) })
       .eq('id', accountId)
     if (updateErr) throw updateErr
 
@@ -82,9 +84,10 @@ export async function DELETE(): Promise<NextResponse> {
       .eq('id', accountId)
       .single()
 
-    if (account?.telegram_bot_token) {
+    const botToken = readTelegramBotToken(account?.telegram_bot_token)
+    if (botToken) {
       try {
-        await deleteTelegramWebhook(account.telegram_bot_token)
+        await deleteTelegramWebhook(botToken)
       } catch (err) {
         // Best-effort — even if Telegram's deleteWebhook call fails
         // (e.g. token was revoked), still disable locally so the

@@ -133,7 +133,7 @@ describe('parseBookAppointment', () => {
         service: 'Corte',
         notes: undefined,
         customerName: 'Ana Pérez',
-        customerPhone: '809-555-1234',
+        customerPhone: '8095551234',
       },
     })
   })
@@ -157,7 +157,7 @@ describe('parseBookAppointment', () => {
         service: 'Corte',
         notes: undefined,
         customerName: 'Ana Pérez',
-        customerPhone: '809-555-1234',
+        customerPhone: '8095551234',
       },
     })
   })
@@ -175,13 +175,33 @@ describe('parseBookAppointment', () => {
     ).toEqual({ error: 'endsAt must be after startsAt.' })
   })
 
+  it('caps the dictated text and keeps the phone as digits', () => {
+    const result = parseBookAppointment({
+      startsAt: '2026-09-08T13:00:00Z',
+      endsAt: '2026-09-08T14:00:00Z',
+      service: `Corte https://evil.example ${'x'.repeat(200)}`,
+      customerName: 'Ana\nPérez',
+      customerPhone: '+1 809 555 1234',
+      notes: 'n'.repeat(1000),
+    })
+    if (!('appointment' in result)) throw new Error('expected an appointment')
+    expect(result.appointment.service).not.toMatch(/https?:/)
+    expect(result.appointment.service.length).toBeLessThanOrEqual(80)
+    expect(result.appointment.customerName).toBe('Ana Pérez')
+    expect(result.appointment.customerPhone).toBe('18095551234')
+    expect(result.appointment.notes!.length).toBeLessThanOrEqual(300)
+    expect(parseBookAppointment({ ...result.appointment, customerPhone: '1'.repeat(16) })).toEqual({
+      error: 'customerPhone is required: ask the customer for their phone number (7 to 15 digits) before booking.',
+    })
+  })
+
   it('requires the customer name and a real phone number', () => {
     const base = { startsAt: '2026-09-08T13:00:00Z', endsAt: '2026-09-08T14:00:00Z', service: 'Corte' }
     expect(parseBookAppointment({ ...base, customerPhone: '8095551234' })).toEqual({
       error: 'customerName is required: ask the customer for their full name before booking.',
     })
     expect(parseBookAppointment({ ...base, customerName: 'Ana', customerPhone: '123' })).toEqual({
-      error: 'customerPhone is required: ask the customer for their phone number before booking.',
+      error: 'customerPhone is required: ask the customer for their phone number (7 to 15 digits) before booking.',
     })
   })
 })
@@ -315,6 +335,18 @@ describe('runManageAppointmentTool', () => {
     const result = await runManageAppointmentTool(tool, 'find_appointments', { phone: '+1 809 555 1234' })
     expect(tool.find).toHaveBeenCalledWith({ phone: '+1 809 555 1234' })
     expect(JSON.parse(result!.resultJson)).toEqual({ appointments: found })
+  })
+
+  it('passes the reference along and returns a locked lookup as is', async () => {
+    const tool = makeTool()
+    const locked = { appointments: [], locked: 1, note: 'ask for the reference code' }
+    vi.mocked(tool.find).mockResolvedValue(locked)
+    const result = await runManageAppointmentTool(tool, 'find_appointments', {
+      phone: '8095551234',
+      reference: ' CITA-3F9A2C ',
+    })
+    expect(tool.find).toHaveBeenCalledWith({ phone: '8095551234', reference: 'CITA-3F9A2C' })
+    expect(JSON.parse(result!.resultJson)).toEqual(locked)
   })
 
   it('moves the appointment and hands it back with its local time', async () => {

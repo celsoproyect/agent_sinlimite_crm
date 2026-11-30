@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse, UnauthorizedError, ForbiddenError } from '@/lib/auth/account'
 import { accountModuleEnabled } from '@/lib/modules-server'
 import { getLatestTelegramChat } from '@/lib/telegram/send'
+import { readTelegramBotToken } from '@/lib/telegram/secrets'
 
 // Proxies Telegram's getUpdates lookup for the Channels settings UI's
 // "Detect chat" button — Telegram's API doesn't send permissive CORS
 // headers, so this can't be called directly from the browser. Reads
-// the bot token the admin already saved on `accounts` (via direct
-// supabase-js update, same pattern as the widget settings panel)
-// rather than accepting one in the request body, so a caller can't
+// the bot token the admin already saved on `accounts` (through
+// /api/telegram/settings, encrypted at rest) rather than accepting one in the request body, so a caller can't
 // use this account's session to probe an arbitrary bot token.
 export async function POST(): Promise<NextResponse> {
   try {
@@ -23,13 +23,14 @@ export async function POST(): Promise<NextResponse> {
       .eq('id', accountId)
       .single()
 
-    if (error || !account?.telegram_bot_token) {
+    const botToken = readTelegramBotToken(account?.telegram_bot_token)
+    if (error || !botToken) {
       return NextResponse.json({ error: 'Primero guarda el token del bot.' }, { status: 400 })
     }
 
     let chat: Awaited<ReturnType<typeof getLatestTelegramChat>>
     try {
-      chat = await getLatestTelegramChat(account.telegram_bot_token)
+      chat = await getLatestTelegramChat(botToken)
     } catch (err) {
       // getUpdates is refused while a webhook is set (the Telegram
       // assistant registers one).

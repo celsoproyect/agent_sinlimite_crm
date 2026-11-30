@@ -1,9 +1,10 @@
+import { loadCustomerMemory } from './customer-memory'
 import { supabaseAdmin } from './admin-client'
 import { loadAiConfig } from './config'
 import { buildConversationContext } from './context'
 import { retrieveKnowledge, retrieveKnowledgeFromKb, getKnowledgeBaseRoster } from './knowledge'
 import { getAttachmentRoster, searchAttachments } from './attachments'
-import { applyLeadCapture, getCustomFieldRoster, getLeadPipelineStages } from './custom-fields'
+import { aiLeadStages, applyLeadCapture, getCustomFieldRoster, getLeadPipelineStages } from './custom-fields'
 import {
   bookingEnabled,
   cancelAiBooking,
@@ -191,6 +192,10 @@ export async function dispatchInboundToAiReply(
       .maybeSingle()
     const isInstagram = conv.channel === 'instagram'
     const isMessenger = conv.channel === 'messenger'
+    // Only WhatsApp verifies the sender's phone; on Instagram/Messenger a
+    // phone is whatever the customer typed. The verified phone lets the
+    // customer manage the bookings made with it without a reference code.
+    const trustedPhone = !conv.channel || conv.channel === 'whatsapp' ? contactRow?.phone || null : null
     // Instagram contacts (migration 078) start as "@username" when Meta
     // gives no profile name: that is a handle, not a name. Messenger
     // contacts (085) without a shared profile get a placeholder.
@@ -241,6 +246,7 @@ export async function dispatchInboundToAiReply(
       agendaOn,
       instagramOffer,
       instagramLink,
+      customerMemory,
     ] = await Promise.all([
       retrieveKnowledge(db, accountId, config, latestUserMessage(messages)),
       getKnowledgeBaseRoster(db, accountId),
@@ -260,12 +266,16 @@ export async function dispatchInboundToAiReply(
       isInstagram ? conversationOfferPrompt(db, accountId, conversationId) : Promise.resolve(null),
       // Module instagram_links: the campaign link the chat came from.
       isInstagram ? linkPromptForConversation(db, accountId, conversationId) : Promise.resolve(null),
+      // Notes (authorizations, pending items) and upcoming bookings, so
+      // nothing agreed earlier is forgotten.
+      loadCustomerMemory(db, accountId, contactId),
     ])
     const bookingAvailable = hoursSaved && agendaOn
     const venueOn = !!(venue.restaurant || venue.events)
     const attachmentsEnabled = attachmentRoster.length > 0
     const customFieldNames = customFieldRoster.map((f) => f.field_name)
-    const leadStageNames = leadStageRoster.map((s) => s.name)
+    // Never a "won" stage: only a person closes a sale (aiLeadStages).
+    const leadStageNames = aiLeadStages(leadStageRoster).map((s) => s.name)
 
     const basePrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
@@ -295,6 +305,7 @@ export async function dispatchInboundToAiReply(
       basePrompt,
       ...(instagramOffer ? ['## Instagram post', instagramOffer] : []),
       ...(instagramLink ? ['## Instagram campaign link', instagramLink] : []),
+      ...(customerMemory ? [customerMemory] : []),
     ].join('\n\n')
 
     // Property photos send_property_photos picked, sent before the text.
@@ -335,23 +346,33 @@ export async function dispatchInboundToAiReply(
         // reaches the model while it can still say so to the customer.
         bookAppointment: bookingAvailable
           ? (appointment) =>
-              confirmAiBooking(db, { accountId, contactId, conversationId, appointment, directory: clinic })
+              confirmAiBooking(db, {
+                accountId,
+                contactId,
+                conversationId,
+                appointment,
+                directory: clinic,
+                properties: venue.realEstate?.properties ?? null,
+              })
           : undefined,
         venueTools: venueTools(db, venue, { accountId, contactId, conversationId, write: true, photoSink: propertyPhotos }),
         manageAppointments:
           bookingAvailable || venueOn
           ? {
-              find: ({ phone }) => findCustomerBookings(db, { accountId, contactId, phone, directory: clinic }),
+              find: ({ phone, reference }) =>
+                findCustomerBookings(db, { accountId, contactId, phone, reference, trustedPhone, directory: clinic }),
               reschedule: (a) =>
                 rescheduleAiBooking(db, {
                   accountId,
                   contactId,
                   conversationId,
                   ...a,
+                  trustedPhone,
                   directory: clinic,
                   restaurant: venue.restaurant,
                 }),
-              cancel: (a) => cancelAiBooking(db, { accountId, contactId, conversationId, ...a, directory: clinic }),
+              cancel: (a) =>
+                cancelAiBooking(db, { accountId, contactId, conversationId, ...a, trustedPhone, directory: clinic }),
             }
           : undefined,
         captureCustomerName: needsCustomerName,

@@ -89,4 +89,20 @@ describe('venue tools', () => {
     expect(out.options[0]).toMatchObject({ combined: true, tables: 'Mesa 3 + Mesa 4', time: '20:00' })
     expect(out.options[0].note).toMatch(/joined or separate/)
   })
+
+  it('caps what the customer dictated before booking a table', async () => {
+    const book = vi.fn(async () => ({ confirmed: true, reference: 'RES-ABC123', tables: ['Mesa 3'] }))
+    await runVenueTool({ restaurant: restaurant({ book }) }, BOOK_TABLE_TOOL_NAME, {
+      ...BOOK_ARGS,
+      party_size: 2,
+      customerName: `Ana\nPérez https://evil.example ${'x'.repeat(200)}`,
+      customerPhone: '+1 (809) 555-1234',
+      notes: 'n'.repeat(1000),
+    })
+    const passed = (book.mock.calls[0] as unknown[])[0] as { customerName: string; customerPhone: string; notes?: string }
+    expect(passed.customerName).not.toMatch(/https?:|\n/)
+    expect(passed.customerName.length).toBeLessThanOrEqual(80)
+    expect(passed.customerPhone).toBe('18095551234')
+    expect((passed.notes ?? '').length).toBeLessThanOrEqual(300)
+  })
 })

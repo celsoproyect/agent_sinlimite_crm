@@ -11,12 +11,14 @@
 //           writes the agent's prompt (buildOnboardingPrompt) and turns
 //           it on, keeping every other agent setting.
 //         { step: 'complete' }  marks the wizard done (also "skip").
+//   The password step has its own route: /api/onboarding/password.
 // ============================================================
 
 import { NextResponse } from 'next/server'
 
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/super-admin/admin-client'
+import { onboardingReplyCap } from '@/lib/onboarding/agent-defaults'
 import { accountModuleEnabled } from '@/lib/modules-server'
 import { isModuleEnabled, type EnabledModules } from '@/lib/modules'
 import {
@@ -26,6 +28,7 @@ import {
   type BusinessType,
 } from '@/lib/accounts/business-types'
 import { cleanText } from '@/lib/accounts/provision'
+import { passwordChangeFlag } from '@/lib/accounts/password-flag'
 import { clearPlanCache, isMissingSchema, syncAccountModules } from '@/lib/plans/server'
 import { parseAgentSettings, saveAgentSettings } from '@/lib/ai/agent-settings'
 import { buildOnboardingPrompt, isOnboardingTone } from '@/lib/onboarding/prompt'
@@ -69,15 +72,17 @@ function hoursSaved(settings: AccountRow['booking_settings']): boolean {
 
 export async function GET() {
   try {
-    const { accountId } = await requireRole('admin')
+    const { accountId, userId } = await requireRole('admin')
     const admin = supabaseAdmin()
     const { row, migrated } = await loadAccount(accountId)
     if (!row) return bad('account_not_found', 404)
 
-    const [whatsapp, agent] = await Promise.all([
+    const [whatsapp, agent, authUser] = await Promise.all([
       admin.from('whatsapp_config').select('status').eq('account_id', accountId).maybeSingle(),
       admin.from('ai_configs').select('system_prompt, is_active').eq('account_id', accountId).maybeSingle(),
+      admin.auth.admin.getUserById(userId),
     ])
+    const password = passwordChangeFlag(authUser.data?.user)
     const type = isBusinessType(row.business_type) ? row.business_type : null
     const modules = row.enabled_modules
     const agentRow = agent.data as { system_prompt: string | null; is_active: boolean } | null
@@ -98,6 +103,10 @@ export async function GET() {
       uses_agenda: usesAppointmentAgenda(type) && isModuleEnabled(modules, 'agenda'),
       restaurant: isModuleEnabled(modules, 'restaurant'),
       events: isModuleEnabled(modules, 'events'),
+      // Temporary password (super-admin-created logins): `enforced` comes
+      // from app_metadata and keeps the dashboard sending them here.
+      must_change_password: password.required,
+      password_change_enforced: password.enforced,
     })
   } catch (err) {
     return toErrorResponse(err)
@@ -145,7 +154,8 @@ async function saveAgent(accountId: string, userId: string, body: Record<string,
   })
 
   // Keep whatever the agent already had; only the prompt and the
-  // on-switches change.
+  // on-switches change. A brand-new agent is unlimited per conversation
+  // unless ONBOARDING_AI_MAX_REPLIES_PER_CONVERSATION opts in to a cap.
   const { data: current } = await admin
     .from('ai_configs')
     .select('auto_reply_max_per_conversation, reply_delay_seconds, temperature')
@@ -155,7 +165,7 @@ async function saveAgent(accountId: string, userId: string, body: Record<string,
   const settings = parseAgentSettings({
     auto_reply_max_per_conversation: 'auto_reply_max_per_conversation' in existing
       ? existing.auto_reply_max_per_conversation
-      : null,
+      : onboardingReplyCap(),
     reply_delay_seconds: existing.reply_delay_seconds ?? 0,
     temperature: existing.temperature ?? 0.7,
     system_prompt: prompt,

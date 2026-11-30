@@ -28,6 +28,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
 import { isModuleEnabled } from "@/lib/modules";
 import { BUSINESS_TYPES, type BusinessType } from "@/lib/accounts/business-types";
+import { passwordChangeFlag } from "@/lib/accounts/password-flag";
 import { ONBOARDING_TONES, type OnboardingTone } from "@/lib/onboarding/prompt";
 import { WhatsAppEmbeddedSignup } from "@/components/channels/whatsapp-embedded-signup";
 import { BusinessHoursSettings } from "@/components/agenda/business-hours-settings";
@@ -58,6 +59,8 @@ interface Status {
   agent_active: boolean;
   hours_saved: boolean;
   uses_agenda: boolean;
+  /** Server-read temporary-password flag (app_metadata first). */
+  must_change_password?: boolean;
   restaurant: boolean;
   events: boolean;
 }
@@ -83,7 +86,9 @@ export default function OnboardingPage() {
   const [busy, setBusy] = useState(false);
   const moduleOn = isModuleEnabled(account?.enabled_modules, "onboarding");
 
-  const mustChangePassword = user?.user_metadata?.must_change_password === true;
+  // app_metadata (server-set) first, then the old user_metadata flag.
+  const mustChangePassword =
+    passwordChangeFlag(user).required || status?.must_change_password === true;
   const [passwordDone, setPasswordDone] = useState(false);
 
   const steps = useMemo<StepId[]>(() => {
@@ -284,15 +289,35 @@ function PasswordStep({ done, onDone }: { done: boolean; onDone: () => void }) {
     if (password.length < 8) return toast.error(t("tooShort"));
     if (password !== confirm) return toast.error(t("mismatch"));
     setSaving(true);
-    const { error } = await createClient().auth.updateUser({
-      password,
-      data: { must_change_password: false },
-    });
+    // The server changes it and clears both flags (/api/onboarding/password).
+    let ok = false;
+    let code = "";
+    try {
+      const res = await fetch("/api/onboarding/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      ok = res.ok;
+      if (!ok) code = ((await res.json().catch(() => ({}))) as { code?: string }).code ?? "";
+    } catch {
+      ok = false;
+    }
     setSaving(false);
-    if (error) {
-      toast.error(t("failed"));
+    if (!ok) {
+      toast.error(
+        code === "same_password"
+          ? t("samePassword")
+          : code === "weak_password"
+            ? t("weak")
+            : code === "password_too_short"
+              ? t("tooShort")
+              : t("failed"),
+      );
       return;
     }
+    // Pick up the cleared app_metadata in this tab's session.
+    void createClient().auth.refreshSession().catch(() => {});
     toast.success(t("saved"));
     onDone();
   };

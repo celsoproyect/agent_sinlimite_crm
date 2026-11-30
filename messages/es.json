@@ -311,6 +311,7 @@
     "haveAccount": "Ya tengo una cuenta"
   },
   "AuthErrors": {
+    "inviteSignupUsed": "Este enlace de invitación ya se usó para crear otra cuenta. Pide un enlace nuevo.",
     "invalidCredentials": "Correo o contraseña incorrectos.",
     "emailNotConfirmed": "Confirma tu correo antes de iniciar sesión. Revisa tu bandeja de entrada.",
     "userExists": "Ya existe una cuenta con este correo.",
@@ -1254,6 +1255,11 @@
       "copyFailed": "Error al copiar — selecciona y copia manualmente"
     },
     "telegram": {
+      "tokenConfigured": "Token guardado (termina en {hint}). Pega uno nuevo para reemplazarlo.",
+      "tokenReplacePlaceholder": "Pega un token nuevo para reemplazarlo",
+      "removeToken": "Quitar token",
+      "tokenRemoved": "Token del bot eliminado",
+      "tokenInvalid": "Ese token no parece válido. Cópialo completo desde @BotFather.",
       "title": "Notificaciones de Telegram",
       "description": "Recibe un mensaje de Telegram cada vez que el conector de formulario de leads capture un lead nuevo.",
       "botTitle": "Conexión del bot",
@@ -4927,6 +4933,8 @@
       "save": "Guardar contraseña",
       "tooShort": "Debe tener al menos 8 caracteres.",
       "mismatch": "Las contraseñas no coinciden.",
+      "samePassword": "La nueva contraseña debe ser distinta de la temporal.",
+      "weak": "Esa contraseña es muy débil. Usa una más larga o con letras y números.",
       "failed": "No se pudo cambiar la contraseña",
       "saved": "Contraseña cambiada",
       "done": "Contraseña cambiada.",

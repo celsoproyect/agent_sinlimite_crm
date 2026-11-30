@@ -16,6 +16,13 @@ import {
 import { businessDate, businessTime, businessWeekday, normalizeAiTimestamp } from '@/lib/business-timezone'
 import type { KnowledgeExcerpt, KnowledgeBaseSummary } from '../knowledge'
 import { shortProfessionalName } from '@/lib/clinic/directory'
+import {
+  AI_BOOKING_MAX_NAME,
+  AI_BOOKING_MAX_NOTES,
+  AI_BOOKING_MAX_SERVICE,
+  cleanBookingText,
+  normalizeBookingPhone,
+} from '@/lib/bookings/ai-limits'
 import { runVenueTool, venueToolDefinitions, type VenueTools } from './venue-tools'
 
 // ============================================================
@@ -114,7 +121,12 @@ export interface ProfessionalSearchTool {
  *  exists. The customer identifies it by the phone number they booked
  *  with, plus the reference code when they have it. */
 export interface BookingManageTool {
-  find: (args: { phone: string }) => Promise<ManagedBooking[]>
+  /** The customer's own bookings, plus the ones made with the typed
+   *  phone from another chat that `reference` unlocks; the rest are only
+   *  counted (`locked`). A bare array is the older shape. */
+  find: (args: { phone: string; reference?: string }) => Promise<
+    ManagedBooking[] | { appointments: ManagedBooking[]; locked?: number; note?: string }
+  >
   reschedule: (args: {
     phone: string
     reference?: string
@@ -173,11 +185,16 @@ export const MANAGE_APPOINTMENT_TOOLS: {
   {
     name: FIND_APPOINTMENTS_TOOL_NAME,
     description:
-      "Look up the customer's upcoming appointments by the phone number they booked with. Use it when they ask about, want to change or want to cancel an appointment.",
+      "Look up the customer's upcoming appointments by the phone number they booked with. Use it when they ask about, want to change or want to cancel an appointment. Bookings made with that phone from another chat stay hidden until the customer gives their reference code.",
     parameters: {
       type: 'object',
       properties: {
         phone: { type: 'string', description: 'The phone number the customer booked with.' },
+        reference: {
+          type: 'string',
+          description:
+            "The reference code from the customer's confirmation (e.g. CITA-3F9A2C), when they gave it. Needed to see bookings made from another chat.",
+        },
       },
       required: ['phone'],
     },
@@ -259,11 +276,12 @@ export async function runManageAppointmentTool(
 
   try {
     if (name === FIND_APPOINTMENTS_TOOL_NAME) {
-      const appointments = await tool.find({ phone })
+      const found = await tool.find(reference ? { phone, reference } : { phone })
+      if (!Array.isArray(found)) return { resultJson: JSON.stringify(found) }
       return {
         resultJson: JSON.stringify(
-          appointments.length > 0
-            ? { appointments }
+          found.length > 0
+            ? { appointments: found }
             : { appointments: [], note: 'No upcoming appointment was found for that phone number.' },
         ),
       }
@@ -992,10 +1010,12 @@ export function parseBookAppointment(
   const args = (typeof rawArgs === 'object' && rawArgs !== null ? rawArgs : {}) as Record<string, unknown>
   const startsAt = typeof args.startsAt === 'string' ? args.startsAt : ''
   const endsAt = typeof args.endsAt === 'string' ? args.endsAt : ''
-  const service = typeof args.service === 'string' ? args.service.trim() : ''
-  const notes = typeof args.notes === 'string' && args.notes.trim() ? args.notes.trim() : undefined
-  const customerName = typeof args.customerName === 'string' ? args.customerName.trim().slice(0, 100) : ''
-  const customerPhone = cleanPhone(args.customerPhone).slice(0, 40)
+  // Hard caps on customer-dictated text (no links, bounded lengths,
+  // phone as 7–15 digits); confirmAiBooking applies them again.
+  const service = cleanBookingText(args.service, AI_BOOKING_MAX_SERVICE, { stripLinks: true })
+  const notes = cleanBookingText(args.notes, AI_BOOKING_MAX_NOTES) || undefined
+  const customerName = cleanBookingText(args.customerName, AI_BOOKING_MAX_NAME, { stripLinks: true })
+  const customerPhone = normalizeBookingPhone(args.customerPhone)
   const professionalId =
     typeof args.professional_id === 'string' && args.professional_id.trim() ? args.professional_id.trim() : undefined
   const serviceId = typeof args.service_id === 'string' && args.service_id.trim() ? args.service_id.trim() : undefined
@@ -1027,8 +1047,10 @@ export function parseBookAppointment(
   if (!customerName) {
     return { error: 'customerName is required: ask the customer for their full name before booking.' }
   }
-  if (!phoneIsValid(customerPhone)) {
-    return { error: 'customerPhone is required: ask the customer for their phone number before booking.' }
+  if (!customerPhone) {
+    return {
+      error: 'customerPhone is required: ask the customer for their phone number (7 to 15 digits) before booking.',
+    }
   }
 
   return {

@@ -9,21 +9,22 @@
 //
 // The client then signs in with the same password and lands on
 // /join/<token> to accept.
+//
+// Each link creates at most one login (migration 091): the first signup
+// claims the invite's signup slot, and afterwards the link only answers
+// for that same email (a retry), 409 `invite_signup_used` otherwise.
 // ============================================================
 
 import { NextResponse } from "next/server";
 
 import { hashInviteToken } from "@/lib/auth/invitations";
 import { supabaseAdmin } from "@/lib/flows/admin-client";
+import { inviteSignup } from "./signup-slot";
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function clientIp(request: Request): string {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim();
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
 
 export async function POST(
   request: Request,
@@ -47,36 +48,12 @@ export async function POST(
     return NextResponse.json({ error: "weak_password" }, { status: 400 });
   }
 
-  const admin = supabaseAdmin();
-  const { data: invite, error: inviteError } = await admin
-    .from("account_invitations")
-    .select("id")
-    .eq("token_hash", hashInviteToken(token ?? ""))
-    .is("accepted_at", null)
-    .gt("expires_at", new Date().toISOString())
-    .maybeSingle();
-  if (inviteError) {
-    console.error("[invite signup] lookup error:", inviteError);
-    return NextResponse.json({ error: "server_error" }, { status: 500 });
-  }
-  if (!invite) {
-    return NextResponse.json({ error: "invite_invalid" }, { status: 404 });
-  }
-
-  const { error } = await admin.auth.admin.createUser({
+  // One signup per invite link (migration 091, see ./signup-slot.ts).
+  const result = await inviteSignup(supabaseAdmin(), {
+    tokenHash: hashInviteToken(token ?? ""),
     email,
     password,
-    email_confirm: true,
-    user_metadata: { full_name: fullName },
+    fullName,
   });
-  if (error) {
-    const exists = error.code === "email_exists" || /already/i.test(error.message);
-    if (!exists) console.error("[invite signup] createUser error:", error);
-    return NextResponse.json(
-      { error: exists ? "email_exists" : "server_error" },
-      { status: exists ? 409 : 500 },
-    );
-  }
-
-  return NextResponse.json({ ok: true }, { status: 201 });
+  return NextResponse.json(result.body, { status: result.status });
 }

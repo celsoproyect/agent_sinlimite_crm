@@ -181,6 +181,22 @@ export const RATE_LIMITS = {
    *  distinct visitors/IPs a scripted attack spreads across. 20/min is
    *  far above a real person typing. */
   widgetMessage: { limit: 20, windowMs: 60_000 },
+  /** Web widget inbound message, per client IP + widget key. The
+   *  visitor id above is chosen by the browser, so a script minting a
+   *  new one per request walks straight past `widgetMessage`; the IP is
+   *  not (see lib/client-ip.ts). 20/min and 200/day still leave room
+   *  for an office of visitors behind one NAT. Env overrides:
+   *  WIDGET_IP_MESSAGES_PER_MINUTE / WIDGET_IP_MESSAGES_PER_DAY
+   *  (0 = off). */
+  widgetIpMessage: { limit: 20, windowMs: 60_000 },
+  widgetIpMessageDaily: { limit: 200, windowMs: 24 * 60 * 60_000 },
+  /** NEW widget visitors (each one creates a contact + conversation),
+   *  per client IP + widget key and per widget key overall. Stops a
+   *  script flooding the inbox with fresh visitors. Env overrides:
+   *  WIDGET_NEW_VISITORS_PER_IP_HOUR / WIDGET_NEW_VISITORS_PER_HOUR
+   *  (0 = off). */
+  widgetNewVisitorIp: { limit: 30, windowMs: 60 * 60_000 },
+  widgetNewVisitor: { limit: 300, windowMs: 60 * 60_000 },
   /** Lead-form connector submission, per key + IP. Public and
    *  unauthenticated by nature (the key lives in the client's site
    *  config), and submissions are naturally infrequent — a real
@@ -205,6 +221,25 @@ export const RATE_LIMITS = {
   /** "Is signup open?" probe from the signup/login pages, per IP. */
   signupStatus: { limit: 60, windowMs: 60_000 },
 } as const;
+
+/**
+ * A budget from RATE_LIMITS with its `limit` overridden by an env var:
+ * a positive integer replaces the limit, `0`/`off` disables the check
+ * (returns null), anything else keeps the default. Lets the owner loosen
+ * a new limit in Dokploy without a deploy if it ever hits real traffic.
+ */
+export function envRateLimit(
+  base: RateLimitOptions,
+  envVar: string,
+  env: Record<string, string | undefined> = process.env,
+): RateLimitOptions | null {
+  const raw = env[envVar]?.trim().toLowerCase()
+  if (!raw) return { limit: base.limit, windowMs: base.windowMs }
+  if (raw === '0' || raw === 'off' || raw === 'false') return null
+  const n = Number(raw)
+  if (Number.isInteger(n) && n > 0) return { limit: n, windowMs: base.windowMs }
+  return { limit: base.limit, windowMs: base.windowMs }
+}
 
 /** Test-only helper. Clears the in-memory state so unit tests don't
  *  leak buckets across files. Not wired up in production code. */

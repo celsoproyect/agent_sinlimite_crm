@@ -7,6 +7,7 @@ import { reassignUnanswered } from '@/lib/assignment/server'
 import { refreshExpiringInstagramTokens } from '@/lib/instagram/connection'
 import { drainInstagramDmQueue } from '@/lib/instagram/comments'
 import { purgeDueInstagramDeletions } from '@/lib/instagram/data-deletion'
+import { backfillTelegramSecrets } from '@/lib/telegram/secrets'
 
 type Timers = Record<string, ReturnType<typeof setInterval> | undefined>
 
@@ -32,6 +33,17 @@ function every(key: string, seconds: number, job: () => Promise<unknown>) {
   timers[key]?.unref?.()
 }
 
+/** Run `job` once, `delaySeconds` after start, once per process. */
+function once(key: string, delaySeconds: number, job: () => Promise<unknown>) {
+  const g = globalThis as { __serverSchedulers?: Timers }
+  const timers = (g.__serverSchedulers ??= {})
+  if (timers[key]) return
+  timers[key] = setTimeout(() => {
+    job().catch((err) => console.error(`[scheduler:${key}] run failed:`, err))
+  }, delaySeconds * 1000)
+  timers[key]?.unref?.()
+}
+
 /**
  * Background jobs that need no external cron, started from
  * `instrumentation.ts` next to the booking reminders (production only):
@@ -47,7 +59,11 @@ function every(key: string, seconds: number, job: () => Promise<unknown>) {
  * - automatically assigned chats nobody answered in the owner's minutes
  *   move to the next teammate (module `auto_assign`), every minute;
  * - Instagram tokens (60 days) are extended every 6 hours once they are
- *   within 15 days of expiring (module `instagram`).
+ *   within 15 days of expiring (module `instagram`);
+ * - once per process, ~90s after start (so a rolling deploy's old
+ *   container has stopped), old plaintext Telegram bot tokens are
+ *   encrypted and webhook secrets hashed (idempotent; readers accept
+ *   both forms meanwhile).
  */
 export function startServerSchedulers(getAdmin: () => SupabaseClient) {
   every('automations', 60, async () => {
@@ -84,5 +100,9 @@ export function startServerSchedulers(getAdmin: () => SupabaseClient) {
   every('instagram-dm-queue', 60, async () => {
     const sent = await drainInstagramDmQueue(getAdmin())
     if (sent > 0) console.log('[instagram] queued DMs sent', sent)
+  })
+  once('telegram-secrets-backfill', 90, async () => {
+    const changed = await backfillTelegramSecrets(getAdmin())
+    if (changed > 0) console.log('[telegram] secrets upgraded on', changed, 'row(s)')
   })
 }

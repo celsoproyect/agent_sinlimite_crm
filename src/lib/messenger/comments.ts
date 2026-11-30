@@ -233,10 +233,13 @@ async function processFacebookComment(db: SupabaseClient, conn: MessengerConnect
 
 /**
  * One of the rule's public reply versions. `{{username}}` becomes the
- * commenter's first name (Facebook has no @handles to mention). Pure.
+ * commenter's first name, letters only (Facebook has no @handles to
+ * mention). Pure.
  */
 export function facebookPublicReply(replies: string[], fromName: string | null, random: () => number = Math.random): string | null {
-  const first = fromName?.trim().split(/\s+/)[0] ?? ''
+  // The name is the commenter's own text: keep only letters (no links,
+  // @mentions or numbers can ride into a public reply under the Page).
+  const first = (fromName?.trim().split(/\s+/)[0] ?? '').replace(/[^\p{L}\p{M}'-]/gu, '').slice(0, 30)
   const named = replies.map((r) => r.replace(/\{\{\s*username\s*\}\}/gi, first))
   return pickPublicReply(named, null, random)
 }

@@ -16,8 +16,6 @@ export function publicBaseUrl(request: Request): string {
   return new URL(request.url).origin
 }
 
-export function clientIp(request: Request): string {
-  const xff = request.headers.get('x-forwarded-for')
-  if (xff) return xff.split(',')[0].trim()
-  return request.headers.get('x-real-ip')?.trim() || 'unknown'
-}
+// Re-exported for the callers that import it from here; the trust model
+// (rightmost X-Forwarded-For hop, TRUST_CLOUDFLARE) lives in client-ip.ts.
+export { clientIp } from '@/lib/client-ip'

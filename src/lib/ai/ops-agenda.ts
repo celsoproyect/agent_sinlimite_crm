@@ -8,7 +8,9 @@ import { normalizePhone } from '@/lib/whatsapp/phone-utils'
 import { resolveAuditUserId } from '@/lib/api/v1/contacts'
 import { googleBusy, listGoogleEvents, syncBookingToGoogle } from '@/lib/google-calendar/sync'
 import { businessDate, businessLocalToInstant, businessTime, businessToday } from '@/lib/business-timezone'
-import type { OpsTool } from './ops-assistant'
+import type { OpsTool, OpsToolContext } from './ops-assistant'
+import { untrustedText } from '@/lib/telegram/untrusted'
+import { requestConfirmation, takeConfirmed, type PendingKind } from '@/lib/telegram/ops-confirmations'
 
 // ============================================================
 // The owner's agenda over Telegram (ops assistant):
@@ -19,6 +21,11 @@ import type { OpsTool } from './ops-assistant'
 //   move_booking and cancel_booking. The owner is the one asking, so
 //   clashes (another booking, a Google event, closed hours, a holiday)
 //   are reported and only saved when the owner confirms (`force`).
+// Cancel, move and any create/move over a clash take two steps on the
+// server (ops-confirmations.ts): the first call only parks the action,
+// and it runs when the owner's NEXT message says yes. Text written by
+// others (names, notes, Google titles) is flattened and capped
+// (untrustedText) before it reaches the model.
 // Bookings made here are attributed to the account owner
 // (`created_by`), so reports never count them as the AI's.
 // ============================================================
@@ -109,7 +116,7 @@ async function liveBookings(db: SupabaseClient, accountId: string, from: number,
 }
 
 function who(b: AgendaRow): string | null {
-  return b.customer_name || b.contacts?.name || null
+  return untrustedText(b.customer_name, 120) || untrustedText(b.contacts?.name, 120)
 }
 
 function describeBooking(b: AgendaRow, doctors: Map<string, string>) {
@@ -119,13 +126,13 @@ function describeBooking(b: AgendaRow, doctors: Map<string, string>) {
     date: businessDate(b.starts_at),
     time: businessTime(b.starts_at),
     endsAt: businessTime(b.ends_at),
-    what: b.service || null,
+    what: untrustedText(b.service, 120),
     with: who(b),
-    phone: b.customer_phone || b.contacts?.phone || null,
-    ...(doctor ? { doctor } : {}),
+    phone: untrustedText(b.customer_phone, 30) || untrustedText(b.contacts?.phone, 30),
+    ...(doctor ? { doctor: untrustedText(doctor, 120) } : {}),
     ...(b.kind && b.kind !== 'appointment' ? { kind: b.kind } : {}),
     ...(b.status !== 'confirmed' ? { status: b.status } : {}),
-    ...(b.notes ? { notes: b.notes.slice(0, 200) } : {}),
+    ...(untrustedText(b.notes) ? { notes: untrustedText(b.notes) } : {}),
   }
 }
 
@@ -160,7 +167,7 @@ async function clashes(
     // Tables and halls never block the agenda.
     if (b.kind && b.kind !== 'appointment') continue
     if (opts.professionalId && b.professional_id && b.professional_id !== opts.professionalId) continue
-    const label = [b.service, who(b)].filter(Boolean).join(' · ')
+    const label = [untrustedText(b.service, 80), who(b)].filter(Boolean).join(' · ')
     out.push(
       `already booked ${businessTime(b.starts_at)}–${businessTime(b.ends_at)}${label ? ` (${label})` : ''} ${bookingReference(b.id, b.kind ?? undefined)}`,
     )
@@ -267,7 +274,9 @@ export const OPS_READ_AGENDA_TOOLS: OpsTool[] = [
         from: fromDay,
         to: toDay,
         bookings: rows.map((b) => describeBooking(b, doctors)),
-        ...(google.length ? { googleCalendar: google } : {}),
+        ...(google.length
+          ? { googleCalendar: google.map((e) => ({ ...e, title: untrustedText(e.title, 120) ?? '(sin título)' })) }
+          : {}),
         ...(holidays.length ? { holidays } : {}),
         ...(rows.length === 0 && google.length === 0 ? { note: 'Nothing scheduled in that range.' } : {}),
       }
@@ -288,10 +297,10 @@ export const OPS_READ_AGENDA_TOOLS: OpsTool[] = [
       if (error) throw error
       const catalog = ((data ?? []) as { name: string; description: string | null; price: number | null; currency: string | null }[]).map(
         (row) => ({
-          name: row.name,
+          name: untrustedText(row.name, 120),
           price: row.price ?? null,
           currency: row.currency ?? null,
-          ...(row.description ? { description: row.description.slice(0, 160) } : {}),
+          ...(untrustedText(row.description, 160) ? { description: untrustedText(row.description, 160) } : {}),
         }),
       )
       // Clinic services (migration 067); missing table = none.
@@ -302,7 +311,7 @@ export const OPS_READ_AGENDA_TOOLS: OpsTool[] = [
         .order('sort_order', { ascending: true })
       const clinicServices = ((services ?? []) as { name: string; duration_minutes: number; price: number | null; active: boolean }[])
         .filter((s) => s.active)
-        .map((s) => ({ name: s.name, minutes: s.duration_minutes, price: s.price ?? null }))
+        .map((s) => ({ name: untrustedText(s.name, 120), minutes: s.duration_minutes, price: s.price ?? null }))
       return {
         catalog,
         ...(clinicServices.length ? { clinicServices } : {}),
@@ -312,11 +321,60 @@ export const OPS_READ_AGENDA_TOOLS: OpsTool[] = [
   },
 ]
 
+/** "2099-01-05 10:00–11:00", business-local. */
+function slotLabel(slot: Interval): string {
+  return `${businessDate(new Date(slot.start))} ${businessTime(new Date(slot.start))}–${businessTime(new Date(slot.end))}`
+}
+
+const CONFIRM_HINT = 'Responde «sí» para confirmar.'
+
+type Gate = { run: true } | { run: false; same_turn: boolean }
+
+/**
+ * The two-step rule for destructive agenda actions. `wantsToRun` is the
+ * model's own claim that the owner already confirmed (confirm/force
+ * true); it only counts when the server parked this exact action in the
+ * previous turn and the owner's message now reads as a yes. Otherwise
+ * the action is parked (again) and its question is appended to the reply.
+ */
+function confirmationGate(
+  ctx: OpsToolContext,
+  kind: PendingKind,
+  key: string,
+  wantsToRun: boolean,
+  summary: string,
+): Gate {
+  if (wantsToRun) {
+    const check = takeConfirmed(ctx.turn, kind, key)
+    if (check.ok) return { run: true }
+    if (check.reason === 'same_turn') return { run: false, same_turn: true }
+  }
+  if (ctx.turn) requestConfirmation(ctx.turn, { kind, key, summary })
+  return { run: false, same_turn: false }
+}
+
+function needsConfirmation(flag: 'created' | 'moved' | 'cancelled', gate: { same_turn: boolean }, summary: string, extra: Record<string, unknown> = {}) {
+  return {
+    [flag]: false,
+    needs_confirmation: true,
+    ...extra,
+    summary,
+    note: gate.same_turn
+      ? 'Nothing was changed. The owner has not answered yet: this can only run after their NEXT message confirms it.'
+      : 'Nothing was changed yet. The confirmation question is added to your reply automatically: tell the owner in one short line what is pending (and what is in the way, if anything), then wait. When their next message says yes, call this tool again with the same arguments and confirm true.',
+  }
+}
+
+const confirmSchema = {
+  type: 'boolean',
+  description: 'true only when the owner\'s LATEST message confirms the action you asked about in your previous reply.',
+}
+
 export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
   {
     name: 'create_booking',
     description:
-      'Put an appointment or meeting on the owner\'s agenda (it also goes to their Google Calendar when connected). Call it as soon as you know the day, the time and what it is; the length defaults to 60 minutes. If it answers with clashes, tell the owner what is in the way and only call again with force true when they say to book it anyway.',
+      'Put an appointment or meeting on the owner\'s agenda (it also goes to their Google Calendar when connected). Call it as soon as you know the day, the time and what it is; the length defaults to 60 minutes. If the slot is free it is booked at once. If it answers with clashes, the owner is asked whether to book it anyway; when their next message says yes, call again with the same day/time and force true.',
     schema: {
       type: 'object',
       properties: {
@@ -328,11 +386,11 @@ export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
         with_phone: { type: 'string', description: 'Their phone, when the owner gives it.' },
         notes: { type: 'string', description: 'Anything else the owner said about it.' },
         doctor: { type: 'string', description: 'Clinics only: the doctor or advisor it is with (name).' },
-        force: { type: 'boolean', description: 'true only after the owner confirmed booking it despite the clashes.' },
+        force: { type: 'boolean', description: 'true only when the owner\'s LATEST message confirms booking it despite the clashes.' },
       },
       required: ['date', 'time', 'title'],
     },
-    execute: async (db, accountId, args) => {
+    execute: async (db, accountId, args, ctx) => {
       const minutes = minutesArg(args.duration_minutes, DEFAULT_MINUTES)
       if (minutes === null) return { error: 'duration_minutes must be between 5 and 720' }
       const slot = slotFrom(args.date, args.time, minutes)
@@ -350,15 +408,19 @@ export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
         professionalId = professional.id
       }
 
-      if (args.force !== true) {
-        const found = await clashes(db, accountId, slot, { professionalId })
-        if (found.length) {
-          return {
-            created: false,
-            clashes: found,
-            note: 'Tell the owner what is in the way and ask whether to book it anyway (then call again with force true) or pick another time.',
-          }
-        }
+      // Same slot (and doctor) = the same pending booking; the title may
+      // be reworded between the two calls.
+      const key = `${slot.start}-${slot.end}|${professionalId ?? ''}`
+      // A free slot is booked at once; over a clash (or with force) the
+      // owner confirms in their next message.
+      const conflicts = await clashes(db, accountId, slot, { professionalId })
+      if (args.force === true || conflicts.length) {
+        const what = `«${untrustedText(title, 80)}»${name ? ` con ${untrustedText(name, 60)}` : ''}`
+        const summary = `¿Agendo ${what} el ${slotLabel(slot)} aunque ese horario está ocupado o cerrado${
+          conflicts.length ? ` (${conflicts.length} conflicto${conflicts.length === 1 ? '' : 's'})` : ''
+        }? ${CONFIRM_HINT}`
+        const gate = confirmationGate(ctx, 'create', key, args.force === true, summary)
+        if (!gate.run) return needsConfirmation('created', gate, summary, conflicts.length ? { clashes: conflicts } : {})
       }
 
       const contact = await resolveContact(db, accountId, name, phone)
@@ -399,7 +461,7 @@ export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
   {
     name: 'move_booking',
     description:
-      'Move an appointment on the owner\'s agenda to another day or time, by its reference code (from list_agenda). Same rule as create_booking: clashes are reported, and force true books it anyway once the owner says so. Table reservations and events are moved from the app.',
+      'Move an appointment on the owner\'s agenda to another day or time, by its reference code (from list_agenda). Always two steps: the first call only asks the owner to confirm (and reports any clashes); when their next message says yes, call again with the same arguments and confirm true (plus force true if there were clashes). Table reservations and events are moved from the app.',
     schema: {
       type: 'object',
       properties: {
@@ -407,11 +469,12 @@ export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
         date: { type: 'string', description: 'New day, YYYY-MM-DD.' },
         time: { type: 'string', description: 'New start, 24-hour HH:mm.' },
         duration_minutes: { type: 'number', description: 'New length; default keeps the current one.' },
-        force: { type: 'boolean', description: 'true only after the owner confirmed moving it despite the clashes.' },
+        confirm: confirmSchema,
+        force: { type: 'boolean', description: 'true only when the owner\'s LATEST message confirms moving it despite the clashes.' },
       },
       required: ['reference', 'date', 'time'],
     },
-    execute: async (db, accountId, args) => {
+    execute: async (db, accountId, args, ctx) => {
       const booking = await findByReference(db, accountId, args.reference)
       if (!booking) return { moved: false, error: 'no upcoming booking has that reference: check list_agenda' }
       if (booking.kind && booking.kind !== 'appointment') {
@@ -422,15 +485,23 @@ export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
       if (minutes === null) return { moved: false, error: 'duration_minutes must be between 5 and 720' }
       const slot = slotFrom(args.date, args.time, minutes)
       if ('error' in slot) return { moved: false, error: slot.error }
-      if (args.force !== true) {
-        const found = await clashes(db, accountId, slot, {
-          professionalId: booking.professional_id ?? null,
-          excludeId: booking.id,
-        })
-        if (found.length) {
-          return { moved: false, clashes: found, note: 'Ask the owner whether to move it anyway (force true) or pick another time.' }
-        }
-      }
+
+      const found = await clashes(db, accountId, slot, {
+        professionalId: booking.professional_id ?? null,
+        excludeId: booking.id,
+      })
+      const reference = bookingReference(booking.id, 'appointment')
+      const label = [untrustedText(booking.service, 60), who(booking)].filter(Boolean).join(' · ')
+      const from = slotLabel({ start: new Date(booking.starts_at).getTime(), end: new Date(booking.ends_at).getTime() })
+      const summary = `¿Muevo ${reference}${label ? ` (${label})` : ''} del ${from} al ${slotLabel(slot)}${
+        found.length ? `, aunque ese horario está ocupado o cerrado (${found.length} conflicto${found.length === 1 ? '' : 's'})` : ''
+      }? ${CONFIRM_HINT}`
+      // A clash can only be overridden with force; without it the owner
+      // is asked about the clash first.
+      const wantsToRun = found.length ? args.force === true : args.confirm === true || args.force === true
+      const gate = confirmationGate(ctx, 'move', `${booking.id}|${slot.start}-${slot.end}`, wantsToRun, summary)
+      if (!gate.run) return needsConfirmation('moved', gate, summary, found.length ? { clashes: found } : {})
+
       const { data, error } = await db
         .from('bookings')
         .update({
@@ -451,7 +522,7 @@ export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
       await syncBookingToGoogle(booking.id)
       return {
         moved: true,
-        reference: bookingReference(booking.id, 'appointment'),
+        reference,
         date: businessDate(new Date(slot.start)),
         time: businessTime(new Date(slot.start)),
         endsAt: businessTime(new Date(slot.end)),
@@ -461,15 +532,26 @@ export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
   {
     name: 'cancel_booking',
     description:
-      'Cancel a booking on the owner\'s agenda by its reference code (from list_agenda). Only when the owner clearly asked to cancel that one; if it is unclear which, list the agenda and ask first.',
+      'Cancel a booking on the owner\'s agenda by its reference code (from list_agenda). Only when the owner clearly asked to cancel that one; if it is unclear which, list the agenda and ask first. Always two steps: the first call only asks the owner to confirm; when their next message says yes, call again with the same reference and confirm true.',
     schema: {
       type: 'object',
-      properties: { reference: { type: 'string', description: 'Reference code, e.g. "CITA-3F2A1B".' } },
+      properties: {
+        reference: { type: 'string', description: 'Reference code, e.g. "CITA-3F2A1B".' },
+        confirm: confirmSchema,
+      },
       required: ['reference'],
     },
-    execute: async (db, accountId, args) => {
+    execute: async (db, accountId, args, ctx) => {
       const booking = await findByReference(db, accountId, args.reference)
       if (!booking) return { cancelled: false, error: 'no upcoming booking has that reference: check list_agenda' }
+      const described = describeBooking(booking, new Map())
+      const label = [described.what ? untrustedText(described.what, 60) : null, described.with].filter(Boolean).join(' · ')
+      const summary = `¿Cancelo ${described.reference} (${described.date} ${described.time}–${described.endsAt}${
+        label ? ` · ${label}` : ''
+      })? ${CONFIRM_HINT}`
+      const gate = confirmationGate(ctx, 'cancel', booking.id, args.confirm === true, summary)
+      if (!gate.run) return needsConfirmation('cancelled', gate, summary, { reference: described.reference })
+
       const { data, error } = await db
         .from('bookings')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
@@ -481,7 +563,7 @@ export const OPS_WRITE_AGENDA_TOOLS: OpsTool[] = [
         return { cancelled: false, error: 'the booking could not be cancelled' }
       }
       await syncBookingToGoogle(booking.id)
-      return { cancelled: true, ...describeBooking(booking, new Map()) }
+      return { cancelled: true, ...described }
     },
   },
 ]

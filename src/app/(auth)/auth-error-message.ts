@@ -15,6 +15,7 @@ const CODE_KEY: Record<string, string> = {
   session_not_found: "sessionExpired",
   session_expired: "sessionExpired",
   signup_disabled: "signupDisabled",
+  invite_signup_used: "inviteSignupUsed",
 };
 
 export function authErrorMessage(

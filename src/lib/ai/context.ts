@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ChatMessage, ContentPart } from './types'
-import { aiContextMessageLimit } from './defaults'
+import { aiContextCharBudget, aiContextMessageLimit } from './defaults'
 import { resolveMediaBytes } from './media-resolve'
 import { transcribeAudio } from './audio'
 import { extractTextFromFile, resolveUploadExt } from './extract-text'
@@ -61,18 +61,10 @@ export async function buildConversationContext(
     limit?: number
   },
 ): Promise<ChatMessage[]> {
-  const { accountId, embeddingsApiKey, limit = aiContextMessageLimit() } = opts
+  const { accountId, embeddingsApiKey } = opts
+  const limit = opts.limit ?? aiContextMessageLimit()
 
-  const { data, error } = await db
-    .from('messages')
-    .select('id, sender_type, content_text, content_type, media_url, media_type, created_at')
-    .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: false })
-    .limit(limit)
-
-  if (error) throw error
-
-  const rows = ((data ?? []) as DbMessage[]).reverse()
+  const rows = (await loadHistoryRows(db, conversationId, limit, aiContextCharBudget())).reverse()
 
   const imageIdx = new Set(
     rows
@@ -91,7 +83,77 @@ export async function buildConversationContext(
     rows.map((row, i) => resolveRow(db, accountId, embeddingsApiKey, row, imageIdx.has(i), mediaIdx.has(i))),
   )
 
-  return resolved.filter((m): m is ChatMessage => m !== null)
+  return resolved.filter((m): m is ChatMessage => m !== null).map(neutralizeCustomerMessage)
+}
+
+const HISTORY_PAGE = 500
+/** Rough per-message overhead in the prompt (role, separators). */
+const ROW_OVERHEAD_CHARS = 20
+
+function rowChars(row: DbMessage): number {
+  return (row.content_text?.length ?? 0) + ROW_OVERHEAD_CHARS
+}
+
+/**
+ * The conversation newest-first: every message (or `limit` of them) until
+ * the character budget is spent. Pages past Supabase's row cap; the
+ * newest message is always kept. A failed later page keeps what was read.
+ */
+async function loadHistoryRows(
+  db: SupabaseClient,
+  conversationId: string,
+  limit: number | null,
+  budget: number,
+): Promise<DbMessage[]> {
+  const out: DbMessage[] = []
+  let used = 0
+  let before: string | null = null
+  for (;;) {
+    const want = limit == null ? HISTORY_PAGE : Math.min(HISTORY_PAGE, limit - out.length)
+    if (want <= 0) break
+    let query = db
+      .from('messages')
+      .select('id, sender_type, content_text, content_type, media_url, media_type, created_at')
+      .eq('conversation_id', conversationId)
+    if (before) query = query.lt('created_at', before)
+    const { data, error } = await query.order('created_at', { ascending: false }).limit(want)
+    if (error) {
+      if (out.length === 0) throw error
+      console.error('[ai context] older history page failed:', error)
+      break
+    }
+    const page = (data ?? []) as DbMessage[]
+    for (const row of page) {
+      const size = rowChars(row)
+      if (out.length > 0 && used + size > budget) return out
+      out.push(row)
+      used += size
+    }
+    if (page.length < want) break
+    before = page[page.length - 1].created_at
+  }
+  return out
+}
+
+/**
+ * Break up control sentinels ("[[HANDOFF]]") in text the customer wrote,
+ * so a customer can't paste one into the conversation for the model to
+ * echo back: "[[" becomes "[ [" and "]]" becomes "] ]". Only customer
+ * turns are touched; the model's own output is parsed as before.
+ */
+export function neutralizeSentinels(text: string): string {
+  return text.replace(/\[(?=\[)/g, '[ ').replace(/\](?=\])/g, '] ')
+}
+
+function neutralizeCustomerMessage(m: ChatMessage): ChatMessage {
+  if (m.role !== 'user') return m
+  if (typeof m.content === 'string') return { ...m, content: neutralizeSentinels(m.content) }
+  return {
+    ...m,
+    content: m.content.map((part) =>
+      part.type === 'text' || part.type === 'document_text' ? { ...part, text: neutralizeSentinels(part.text) } : part,
+    ),
+  }
 }
 
 async function resolveRow(
@@ -116,7 +178,12 @@ async function resolveRow(
 
     case 'audio': {
       if (!row.media_url) return null
-      if (!resolveAudioOrDocument) return { role, content: '[nota de voz anterior]' }
+      // A transcript cached by an earlier reply costs nothing: older voice
+      // notes keep their words instead of a placeholder.
+      if (!resolveAudioOrDocument) {
+        const cached = row.content_text?.trim()
+        return { role, content: cached ? `[nota de voz] ${cached}` : '[nota de voz anterior]' }
+      }
       const transcript = await resolveAudioTranscript(db, accountId, embeddingsApiKey, row)
       return { role, content: transcript }
     }

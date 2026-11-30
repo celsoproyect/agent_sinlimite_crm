@@ -10,17 +10,18 @@
 // the owner's chat has messaged the bot once, the bot can message it
 // at any time (see src/lib/telegram/send.ts).
 //
-// The bot token is saved directly to `accounts.telegram_bot_token` via
-// supabase-js (same RLS-gated pattern as the widget/lead-form toggles)
-// rather than through an API route, since it's just a column write.
-// The "Detectar chat" / "Enviar prueba" actions go through authenticated
-// API routes instead, because Telegram's API doesn't send permissive
-// CORS headers and can't be called directly from the browser.
+// The bot token never comes to the browser: /api/telegram/settings
+// stores it encrypted and only answers whether one is saved and its last
+// 4 characters, so the card shows a masked "saved" state with a field to
+// replace it. The notification switch, the detected chat id and the
+// weekly summary switch stay direct RLS column writes. "Detectar chat" /
+// "Enviar prueba" go through authenticated API routes, because
+// Telegram's API doesn't send permissive CORS headers.
 // ============================================================
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Send, Sparkles, MessageCircle, BarChart3 } from 'lucide-react';
+import { Loader2, Send, Sparkles, MessageCircle, BarChart3, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { createClient } from '@/lib/supabase/client';
@@ -34,20 +35,37 @@ import { SettingsPanelHead } from '@/components/settings/settings-panel-head';
 
 interface TelegramRow {
   telegram_notify_enabled: boolean;
-  telegram_bot_token: string | null;
+  /** A bot token is saved (it is never sent to the browser). */
+  configured: boolean;
+  /** Its last 4 characters, for the masked field. */
+  hint: string | null;
   telegram_chat_id: string | null;
   telegram_admin_chat_enabled: boolean;
 }
+
+/** Spanish fallbacks until these keys are added to messages/*.json. */
+const FALLBACK: Record<string, string> = {
+  tokenConfigured: 'Token guardado (termina en {hint}). Pega uno nuevo para reemplazarlo.',
+  tokenReplacePlaceholder: 'Pega un token nuevo para reemplazarlo',
+  removeToken: 'Quitar token',
+  tokenRemoved: 'Token del bot eliminado',
+  tokenInvalid: 'Ese token no parece válido. Cópialo completo desde @BotFather.',
+};
 
 export function TelegramSettings() {
   const supabase = createClient();
   const { accountId, account, canEditSettings, profileLoading } = useAuth();
   const t = useTranslations('Channels.telegram');
+  const tx = (key: string, values?: Record<string, string>) =>
+    t.has(key)
+      ? t(key, values)
+      : Object.entries(values ?? {}).reduce((text, [k, v]) => text.replace(`{${k}}`, v), FALLBACK[key] ?? key);
 
   const [row, setRow] = useState<TelegramRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [tokenInput, setTokenInput] = useState('');
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [testing, setTesting] = useState(false);
   const [chatName, setChatName] = useState<string | null>(null);
@@ -62,21 +80,22 @@ export function TelegramSettings() {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('accounts')
-        .select('telegram_notify_enabled, telegram_bot_token, telegram_chat_id, telegram_admin_chat_enabled')
-        .eq('id', accountId)
-        .single();
+      let loaded: TelegramRow | null = null;
+      try {
+        const res = await fetch('/api/telegram/settings', { cache: 'no-store' });
+        if (res.ok) loaded = (await res.json()) as TelegramRow;
+        else console.error('[TelegramSettings] load error:', res.status);
+      } catch (err) {
+        console.error('[TelegramSettings] load error:', err);
+      }
       if (cancelled) return;
-      if (error) {
-        console.error('[TelegramSettings] load error:', error);
+      if (!loaded) {
         toast.error(t('loadFailed'));
         setLoading(false);
         return;
       }
-      const loaded = data as TelegramRow;
       setRow(loaded);
-      setTokenInput(loaded.telegram_bot_token ?? '');
+      setTokenInput('');
       setLoading(false);
 
       const { data: weekly, error: weeklyErr } = await supabase
@@ -97,29 +116,55 @@ export function TelegramSettings() {
 
   async function handleSaveToken() {
     if (!accountId || !row) return;
+    const nextToken = tokenInput.trim();
+    if (!nextToken) return;
     setSaving(true);
-    const nextToken = tokenInput.trim() || null;
-    // A new bot can't message the old chat until it is detected again;
-    // re-saving the same token keeps the chat.
-    const tokenChanged = nextToken !== row.telegram_bot_token;
-    const { data, error } = await supabase
-      .from('accounts')
-      .update({
-        telegram_bot_token: nextToken,
-        ...(tokenChanged ? { telegram_chat_id: null, telegram_notify_enabled: false } : {}),
-      })
-      .eq('id', accountId)
-      .select('telegram_notify_enabled, telegram_bot_token, telegram_chat_id, telegram_admin_chat_enabled')
-      .single();
-    setSaving(false);
-    if (error || !data) {
-      console.error('[TelegramSettings] save token error:', error);
+    try {
+      // A new bot can't message the old chat until it is detected again,
+      // so the server resets the chat for a different token; re-saving
+      // the same token keeps it.
+      const res = await fetch('/api/telegram/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bot_token: nextToken }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(json.error === 'invalid_token' ? tx('tokenInvalid') : t('saveFailed'));
+        return;
+      }
+      setRow(json as TelegramRow);
+      setTokenInput('');
+      if (!json.unchanged) setChatName(null);
+      toast.success(t('tokenSaved'));
+    } catch (err) {
+      console.error('[TelegramSettings] save token error:', err);
       toast.error(t('saveFailed'));
-      return;
+    } finally {
+      setSaving(false);
     }
-    setRow(data as TelegramRow);
-    if (tokenChanged) setChatName(null);
-    toast.success(t('tokenSaved'));
+  }
+
+  async function handleRemoveToken() {
+    if (!row) return;
+    setRemoving(true);
+    try {
+      const res = await fetch('/api/telegram/settings', { method: 'DELETE' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(t('saveFailed'));
+        return;
+      }
+      setRow(json as TelegramRow);
+      setTokenInput('');
+      setChatName(null);
+      toast.success(tx('tokenRemoved'));
+    } catch (err) {
+      console.error('[TelegramSettings] remove token error:', err);
+      toast.error(t('saveFailed'));
+    } finally {
+      setRemoving(false);
+    }
   }
 
   async function handleToggle(next: boolean) {
@@ -257,7 +302,7 @@ export function TelegramSettings() {
     );
   }
 
-  const hasToken = !!row.telegram_bot_token;
+  const hasToken = row.configured;
   const hasChat = !!row.telegram_chat_id;
 
   return (
@@ -275,19 +320,31 @@ export function TelegramSettings() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {hasToken && (
+            <p className="text-xs text-muted-foreground">
+              {tx('tokenConfigured', { hint: row.hint ? `…${row.hint}` : '••••' })}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Input
               type="password"
+              autoComplete="off"
               value={tokenInput}
               onChange={(e) => setTokenInput(e.target.value)}
-              placeholder={t('tokenPlaceholder')}
+              placeholder={hasToken ? tx('tokenReplacePlaceholder') : t('tokenPlaceholder')}
               disabled={!canEditSettings}
-              className="max-w-sm"
+              className="min-w-0 max-w-sm flex-1"
             />
             {canEditSettings && (
-              <Button type="button" variant="outline" onClick={handleSaveToken} disabled={saving}>
+              <Button type="button" variant="outline" onClick={handleSaveToken} disabled={saving || !tokenInput.trim()}>
                 {saving ? <Loader2 className="size-4 animate-spin" /> : null}
                 {t('saveToken')}
+              </Button>
+            )}
+            {canEditSettings && hasToken && (
+              <Button type="button" variant="ghost" onClick={handleRemoveToken} disabled={removing}>
+                {removing ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                {tx('removeToken')}
               </Button>
             )}
           </div>

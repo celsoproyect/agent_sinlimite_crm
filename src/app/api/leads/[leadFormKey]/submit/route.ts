@@ -2,9 +2,11 @@ import { NextResponse } from 'next/server'
 
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { clientIp } from '@/lib/client-ip'
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { mintSyntheticPhone } from '@/lib/contacts/synthetic-phone'
 import { sendTelegramMessage } from '@/lib/telegram/send'
+import { readTelegramBotToken } from '@/lib/telegram/secrets'
 import { isModuleEnabled, type EnabledModules } from '@/lib/modules'
 import { isMissingTableError, rawSubmissionFields } from '@/lib/leads/submissions'
 
@@ -68,11 +70,7 @@ const LEAD_FIELD_DEFS: { key: 'company' | 'service' | 'employee_count' | 'messag
 ]
 
 function getClientIp(request: Request): string {
-  const xff = request.headers.get('x-forwarded-for')
-  if (xff) return xff.split(',')[0].trim()
-  const xri = request.headers.get('x-real-ip')
-  if (xri) return xri.trim()
-  return 'unknown'
+  return clientIp(request)
 }
 
 export async function POST(
@@ -165,17 +163,18 @@ export async function POST(
       ip: ip === 'unknown' ? null : ip,
     })
 
+    const telegramToken = readTelegramBotToken(account.telegram_bot_token)
     if (
       isModuleEnabled(account.enabled_modules as EnabledModules | null, 'telegram') &&
       account.telegram_notify_enabled &&
-      account.telegram_bot_token &&
+      telegramToken &&
       account.telegram_chat_id
     ) {
       const summary = buildTelegramSummary({ fullName, email: emailRaw, phone: phoneRaw, company, service, employeeCount, message })
       // Best-effort — a Telegram hiccup must never fail the lead
       // capture itself (the contact/deal are already committed).
       sendTelegramMessage({
-        botToken: account.telegram_bot_token,
+        botToken: telegramToken,
         chatId: account.telegram_chat_id,
         text: summary,
       }).catch((err) => {

@@ -73,6 +73,65 @@ export async function getLeadPipelineStages(
   }
 }
 
+/** The stages the AI may move a lead to: never a "won" stage. Only a
+ *  person (or a real payment) marks a deal as won; the agent can be
+ *  talked into anything ("I already paid, mark it"). Lost stays. */
+export function aiLeadStages(roster: LeadPipelineStage[]): LeadPipelineStage[] {
+  return roster.filter((s) => stageKind(s) !== 'won')
+}
+
+/** Deal values over this are ignored when the catalog has no prices. */
+export const AI_DEAL_VALUE_FALLBACK_CAP = 1_000_000
+/** With catalog prices, the cap is this many times the highest one. */
+export const AI_DEAL_VALUE_CATALOG_MULTIPLIER = 50
+
+/**
+ * The deal value the AI may set, or undefined to keep the deal's value.
+ * Rejects non-finite/non-positive amounts and anything over the cap:
+ * 50× the highest catalog price (in the value's currency when both have
+ * one), else 1,000,000. Pure, for tests.
+ */
+export function clampLeadValue(
+  value: LeadValue | undefined,
+  catalog: { price: number | null; currency?: string | null }[],
+): LeadValue | undefined {
+  if (!value) return undefined
+  if (!Number.isFinite(value.amount) || value.amount <= 0) return undefined
+  const priced = catalog.filter((c) => typeof c.price === 'number' && Number.isFinite(c.price) && c.price > 0)
+  const currency = value.currency?.toUpperCase()
+  const sameCurrency = currency ? priced.filter((c) => !c.currency || c.currency.toUpperCase() === currency) : priced
+  const cap =
+    sameCurrency.length > 0
+      ? Math.max(...sameCurrency.map((c) => c.price as number)) * AI_DEAL_VALUE_CATALOG_MULTIPLIER
+      : AI_DEAL_VALUE_FALLBACK_CAP
+  if (value.amount > cap) {
+    console.warn('[ai custom-fields] deal value over the cap ignored', { amount: value.amount, currency, cap })
+    return undefined
+  }
+  return value
+}
+
+async function loadCatalogPrices(
+  db: SupabaseClient,
+  accountId: string,
+): Promise<{ price: number | null; currency?: string | null }[]> {
+  try {
+    const { data, error } = await db
+      .from('ai_attachments')
+      .select('price, currency')
+      .eq('account_id', accountId)
+      .not('price', 'is', null)
+      .limit(1000)
+    if (error || !data) return []
+    return (data as { price: number | string | null; currency?: string | null }[]).map((r) => ({
+      price: r.price === null ? null : Number(r.price),
+      currency: r.currency ?? null,
+    }))
+  } catch {
+    return []
+  }
+}
+
 /**
  * Persist a `set_lead_stage` capture onto the account's `deals`: advance
  * the contact's open deal in the AI's lead pipeline, or open a new one.
@@ -107,7 +166,13 @@ export async function applyLeadCapture(
   if (!stage) return
   const stageId = stage.id
   const kind = stageKind(stage)
+  if (kind === 'won') {
+    // Never from the AI, even when the model names a won stage.
+    console.warn('[ai custom-fields] set_lead_stage to a won stage refused', { accountId: args.accountId, stage: stage.name })
+    return
+  }
   try {
+    const value = args.value ? clampLeadValue(args.value, await loadCatalogPrices(db, args.accountId)) : undefined
     const { data: existingDeals } = await db
       .from('deals')
       .select('id, status')
@@ -115,8 +180,8 @@ export async function applyLeadCapture(
       .eq('pipeline_id', args.pipelineId)
       .order('created_at', { ascending: false })
     const primaryDeal = existingDeals?.find((d) => d.status === 'open')
-    const valueFields = args.value
-      ? { value: args.value.amount, ...(args.value.currency ? { currency: args.value.currency } : {}) }
+    const valueFields = value
+      ? { value: value.amount, ...(value.currency ? { currency: value.currency } : {}) }
       : {}
     // A closing stage is applied by closeDeal; until then the deal keeps
     // (or, when new, is opened in) an open column.

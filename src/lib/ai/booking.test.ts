@@ -3,10 +3,14 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   checkAvailability,
   checkBookingSchedule,
+  classifyCustomerBookings,
   confirmAiBooking,
+  customerBookingsLookup,
   formatBusinessHoursSummary,
+  pickFromCustomerBookings,
   pickProfessionals,
 } from './booking'
+import type { Property } from '@/lib/real-estate/search'
 import type { ClinicDirectory } from '@/lib/clinic/directory'
 
 // Monday 2026-09-07, 10:00 business time (14:00 UTC).
@@ -18,7 +22,13 @@ const HOURS = {
 }
 
 interface FakeOpts {
-  bookings?: { starts_at: string; ends_at: string; professional_id?: string | null }[]
+  bookings?: {
+    starts_at: string
+    ends_at: string
+    professional_id?: string | null
+    contact_id?: string | null
+    customer_phone?: string | null
+  }[]
   settings?: Record<string, unknown>
   /** Error code the bookings insert fails with (e.g. 23P01). */
   insertErrorCode?: string
@@ -47,7 +57,7 @@ function makeDb(opts: FakeOpts = {}) {
       if (table === 'bookings') {
         // Any chain of filters (eq/not/gte/lt…) resolves to the bookings.
         const chain: Record<string, unknown> = {}
-        for (const m of ['eq', 'neq', 'not', 'gte', 'lt', 'in']) chain[m] = () => chain
+        for (const m of ['eq', 'neq', 'not', 'gte', 'gt', 'lt', 'in', 'is', 'order', 'limit']) chain[m] = () => chain
         chain.then = (resolve: (v: unknown) => unknown) => resolve({ data: opts.bookings ?? [], error: null })
         return {
           select: () => chain,
@@ -579,5 +589,135 @@ describe('confirmAiBooking (clinic services, days off, insurance)', () => {
     expect(result.confirmed).toBe(true)
     expect(inserts[1].row).not.toHaveProperty('insurance')
     expect(inserts[1].row).toMatchObject({ notes: 'Seguro: privado — primera vez' })
+  })
+})
+
+// ---- Hard limits on AI bookings (security audit) ---------------------
+
+describe('confirmAiBooking — limits', () => {
+  // Upcoming AI bookings on another day, so they never clash with APPOINTMENT.
+  const upcoming = (contact_id: string, customer_phone: string | null = null) => ({
+    starts_at: '2026-09-14T15:00:00.000Z',
+    ends_at: '2026-09-14T16:00:00.000Z',
+    contact_id,
+    customer_phone,
+  })
+
+  it('caps and cleans what the customer dictated', async () => {
+    const { db, inserts } = makeDb()
+    await confirmAiBooking(db, {
+      ...ARGS,
+      appointment: {
+        ...APPOINTMENT,
+        service: `Corte\nvisita https://evil.example/x ${'a'.repeat(200)}`,
+        customerName: 'Ana\nPérez bit.ly/x',
+        customerPhone: '+1 (809) 555-1234',
+        notes: 'n'.repeat(1000),
+      },
+    })
+    const row = inserts[0].row
+    expect(row.service).not.toMatch(/https?:|\n/)
+    expect((row.service as string).length).toBeLessThanOrEqual(80)
+    expect(row.customer_name).toBe('Ana Pérez')
+    expect(row.customer_phone).toBe('18095551234')
+    expect((row.notes as string).length).toBeLessThanOrEqual(300)
+  })
+
+  it('refuses a fourth upcoming AI booking for the same contact', async () => {
+    const { db, inserts } = makeDb({ bookings: [upcoming('contact-1'), upcoming('contact-1'), upcoming('contact-1')] })
+    const result = await confirmAiBooking(db, { ...ARGS, appointment: APPOINTMENT })
+    expect(result.confirmed).toBe(false)
+    expect(result.error).toMatch(/^limit_reached/)
+    expect(inserts).toEqual([])
+  })
+
+  it('refuses a fourth upcoming AI booking for the same phone from other chats', async () => {
+    const { db } = makeDb({
+      bookings: [upcoming('x', '8095551234'), upcoming('y', '18095551234'), upcoming('z', '809-555-1234')],
+    })
+    const result = await confirmAiBooking(db, {
+      ...ARGS,
+      appointment: { ...APPOINTMENT, customerName: 'Ana', customerPhone: '8095551234' },
+    })
+    expect(result.error).toMatch(/^limit_reached/)
+  })
+
+  it('refuses a property that is not one of the account', async () => {
+    const { db, inserts } = makeDb()
+    const properties = [{ id: 'prop-1', code: 'A-1', title: 'Casa en Naco' }] as unknown as Property[]
+    const result = await confirmAiBooking(db, {
+      ...ARGS,
+      properties,
+      appointment: { ...APPOINTMENT, propertyId: 'prop-of-another-account' },
+    })
+    expect(result).toEqual({
+      confirmed: false,
+      error: 'unknown property_id: use the property_id that search_properties returned',
+    })
+    expect(inserts).toEqual([])
+  })
+})
+
+describe('finding a customer\'s bookings', () => {
+  const row = (id: string, contact_id: string, customer_phone: string | null, extra: Record<string, unknown> = {}) => ({
+    id,
+    contact_id,
+    service: 'Corte',
+    starts_at: '2026-09-08T15:00:00.000Z',
+    ends_at: '2026-09-08T16:00:00.000Z',
+    customer_name: `Name of ${contact_id}`,
+    customer_phone,
+    contact: { name: `Contact ${contact_id}`, phone: null },
+    ...extra,
+  })
+  const OWN = row('aaaaaa11-0000-4000-8000-000000000000', 'me', '8095550000')
+  const VICTIM = row('bbbbbb22-0000-4000-8000-000000000000', 'victim', '8095551234')
+  const SHORT = row('cccccc33-0000-4000-8000-000000000000', 'other', '5551234')
+
+  it('splits own bookings from ones matched only by a typed phone', () => {
+    const who = { contactId: 'me', phone: '809-555-1234' }
+    expect(classifyCustomerBookings([OWN, VICTIM, SHORT], who)).toEqual({ owned: [OWN], typed: [VICTIM] })
+  })
+
+  it('treats the WhatsApp-verified phone as the caller\'s own', () => {
+    const who = { contactId: 'me', phone: '8095551234', trustedPhone: '+1 809 555 1234' }
+    expect(classifyCustomerBookings([VICTIM], who)).toEqual({ owned: [VICTIM], typed: [] })
+  })
+
+  it('hides bookings matched by a typed phone until the reference is given', () => {
+    const who = { contactId: 'me', phone: '8095551234' }
+    const match = classifyCustomerBookings([VICTIM], who)
+    const hidden = customerBookingsLookup(match, who)
+    expect(hidden.appointments).toEqual([])
+    expect(hidden.locked).toBe(1)
+    expect(hidden.note).toMatch(/reference code/)
+    expect(JSON.stringify(hidden)).not.toMatch(/victim|Corte/)
+
+    const wrong = customerBookingsLookup(match, { ...who, reference: 'CITA-000000' })
+    expect(wrong.appointments).toEqual([])
+    expect(wrong.locked).toBe(1)
+
+    const shown = customerBookingsLookup(match, { ...who, reference: 'CITA-BBBBBB' })
+    expect(shown.locked).toBeUndefined()
+    expect(shown.appointments).toEqual([expect.objectContaining({ reference: 'CITA-BBBBBB', customerName: null })])
+  })
+
+  it('shows the name only on the caller\'s own bookings', () => {
+    const who = { contactId: 'me', phone: '8095550000' }
+    const { appointments } = customerBookingsLookup(classifyCustomerBookings([OWN], who), who)
+    expect(appointments[0].customerName).toBe('Name of me')
+  })
+
+  it('never picks a typed-phone booking without its reference', () => {
+    const who = { contactId: 'me', phone: '8095551234' }
+    const match = classifyCustomerBookings([VICTIM], who)
+    const refused = pickFromCustomerBookings(match, who)
+    expect(refused).toEqual({ error: expect.stringMatching(/reference code/) })
+    expect(pickFromCustomerBookings(match, { ...who, reference: 'CITA-BBBBBB' })).toEqual({ booking: VICTIM })
+  })
+
+  it('picks the caller\'s single own booking directly', () => {
+    const who = { contactId: 'me', phone: '8095550000' }
+    expect(pickFromCustomerBookings(classifyCustomerBookings([OWN], who), who)).toEqual({ booking: OWN })
   })
 })

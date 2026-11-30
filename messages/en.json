@@ -311,6 +311,7 @@
     "haveAccount": "I already have an account"
   },
   "AuthErrors": {
+    "inviteSignupUsed": "This invite link was already used to create another login. Ask for a new link.",
     "invalidCredentials": "Incorrect email or password.",
     "emailNotConfirmed": "Confirm your email before signing in. Check your inbox.",
     "userExists": "An account with this email already exists.",
@@ -1254,6 +1255,11 @@
       "copyFailed": "Copy failed — select and copy manually"
     },
     "telegram": {
+      "tokenConfigured": "Token saved (ends in {hint}). Paste a new one to replace it.",
+      "tokenReplacePlaceholder": "Paste a new token to replace it",
+      "removeToken": "Remove token",
+      "tokenRemoved": "Bot token removed",
+      "tokenInvalid": "That token doesn't look valid. Copy it in full from @BotFather.",
       "title": "Telegram notifications",
       "description": "Get a Telegram message every time the lead-form connector captures a new lead.",
       "botTitle": "Bot connection",
@@ -4927,6 +4933,8 @@
       "save": "Save password",
       "tooShort": "It must be at least 8 characters.",
       "mismatch": "The passwords don't match.",
+      "samePassword": "The new password must be different from the temporary one.",
+      "weak": "That password is too weak. Use a longer one or mix letters and numbers.",
       "failed": "Couldn't change the password",
       "saved": "Password changed",
       "done": "Password changed.",

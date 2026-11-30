@@ -6,7 +6,7 @@ import {
   businessToday,
   businessWeekday,
 } from '@/lib/business-timezone'
-import { bookingReference, phonesMatch, referenceMatches } from '@/lib/bookings/reference'
+import { bookingReference, phonesMatchStrict, referenceMatches } from '@/lib/bookings/reference'
 import { googleBusy, syncBookingToGoogle } from '@/lib/google-calendar/sync'
 import {
   getClinicDirectory,
@@ -20,6 +20,16 @@ import {
   type ClinicService,
 } from '@/lib/clinic/directory'
 import { rescheduleTableReservation, type RestaurantDirectory } from '@/lib/restaurant/engine'
+import { findProperty } from '@/lib/real-estate/directory'
+import type { Property } from '@/lib/real-estate/search'
+import {
+  AI_BOOKING_MAX_NAME,
+  AI_BOOKING_MAX_NOTES,
+  AI_BOOKING_MAX_SERVICE,
+  aiBookingCapError,
+  cleanBookingText,
+  normalizeBookingPhone,
+} from '@/lib/bookings/ai-limits'
 import type { AvailabilityResult, BookingAppointment, ManagedBooking, TimeSlot } from './types'
 
 type Weekday =
@@ -771,11 +781,35 @@ export async function confirmAiBooking(
     appointment: BookingAppointment
     /** Clinic module: the appointment must be with one of these doctors. */
     directory?: ClinicDirectory | null
+    /** Real estate module: the account's listings. A visit's
+     *  `propertyId` must be one of them; without them it is ignored. */
+    properties?: Property[] | null
   },
 ): Promise<{ confirmed: boolean; error?: string; reference?: string; professional?: string }> {
-  const { accountId, contactId, conversationId, appointment, directory } = args
+  const { accountId, contactId, conversationId, directory } = args
+  // Server-side caps on everything the customer dictated, whatever the
+  // model sent (links stripped, lengths capped, phone as digits).
+  const appointment: BookingAppointment = {
+    ...args.appointment,
+    service: cleanBookingText(args.appointment.service, AI_BOOKING_MAX_SERVICE, { stripLinks: true }),
+    notes: cleanBookingText(args.appointment.notes, AI_BOOKING_MAX_NOTES) || undefined,
+    customerName: cleanBookingText(args.appointment.customerName, AI_BOOKING_MAX_NAME, { stripLinks: true }) || undefined,
+    customerPhone: normalizeBookingPhone(args.appointment.customerPhone) || undefined,
+  }
 
   try {
+    if (!appointment.service && !appointment.serviceId) return { confirmed: false, error: 'service is required' }
+    // A visit links to a listing of this account only.
+    let property: Property | null = null
+    if (appointment.propertyId && args.properties) {
+      property = findProperty(args.properties, appointment.propertyId)
+      if (!property) {
+        return { confirmed: false, error: 'unknown property_id: use the property_id that search_properties returned' }
+      }
+    }
+    const capError = await aiBookingCapError(db, { accountId, contactId, customerPhone: appointment.customerPhone })
+    if (capError) return { confirmed: false, error: capError }
+
     let professional: ClinicProfessional | null = null
     let service: ClinicService | null = null
     let endsAt = appointment.endsAt
@@ -823,7 +857,7 @@ export async function confirmAiBooking(
     }
     const clinicColumns = service || insurance ? { clinic_service_id: service?.id ?? null, insurance } : null
     // Real estate module (migration 077): the property the visit is for.
-    const propertyColumn = appointment.propertyId ? { property_id: appointment.propertyId } : null
+    const propertyColumn = property ? { property_id: property.id } : null
     let { data: inserted, error: bookingErr } = await db
       .from('bookings')
       .insert({ ...row, ...customer, ...(clinicColumns ?? {}), ...(propertyColumn ?? {}) })
@@ -903,9 +937,17 @@ export async function confirmAiBooking(
 // The customer identifies their appointment by the phone number they
 // booked with (plus the reference code when they have it). The phone is
 // asked for explicitly because WhatsApp doesn't always tell us the
-// sender's number (username-only users, migration 054). Bookings made
-// from this same contact also match, so appointments booked before
-// customer_phone existed can still be found.
+// sender's number (username-only users, migration 054).
+//
+// A typed phone proves nothing (anyone can type someone else's number),
+// so bookings are split in two:
+//  - "own": made from this same contact, or booked with the phone the
+//    channel itself verified (`trustedPhone`: the WhatsApp sender's
+//    number). These are listed and managed freely.
+//  - "typed": matched only by the phone the customer typed, which must be
+//    the same full number (`phonesMatchStrict`). Their details are never
+//    shown; they can only be changed or cancelled with the right
+//    reference code, which only the real customer received.
 // ------------------------------------------------------------
 
 interface CustomerBookingRow {
@@ -924,12 +966,51 @@ interface CustomerBookingRow {
   contact?: { name: string | null; phone: string | null } | null
 }
 
+/** Who is asking: the contact of this conversation, the phone they typed
+ *  and, when the channel verifies it, their real phone. */
+export interface CustomerIdentity {
+  contactId: string
+  phone: string
+  /** The sender's phone as the channel verified it (WhatsApp). Never a
+   *  phone the customer typed (web widget, Instagram, Messenger). */
+  trustedPhone?: string | null
+}
+
+function ownedByCaller(b: CustomerBookingRow, who: CustomerIdentity): boolean {
+  if (b.contact_id === who.contactId) return true
+  const trusted = who.trustedPhone
+  return !!trusted && (phonesMatchStrict(b.customer_phone, trusted) || phonesMatchStrict(b.contact?.phone, trusted))
+}
+
+/** Split upcoming bookings into the caller's own and the ones matched
+ *  only by the typed phone; every other booking is dropped. Pure. */
+export function classifyCustomerBookings<T extends CustomerBookingRow>(
+  rows: T[],
+  who: CustomerIdentity,
+): { owned: T[]; typed: T[] } {
+  const owned: T[] = []
+  const typed: T[] = []
+  for (const b of rows) {
+    if (ownedByCaller(b, who)) owned.push(b)
+    else if (phonesMatchStrict(b.customer_phone, who.phone) || phonesMatchStrict(b.contact?.phone, who.phone)) typed.push(b)
+  }
+  return { owned, typed }
+}
+
+/** The name on a booking the caller may see: the contact's own bookings,
+ *  or the name given with the caller's verified phone. Never another
+ *  contact's name. */
+function visibleCustomerName(b: CustomerBookingRow, who: CustomerIdentity): string | null {
+  if (b.contact_id === who.contactId) return b.customer_name || b.contact?.name || null
+  if (who.trustedPhone && phonesMatchStrict(b.customer_phone, who.trustedPhone)) return b.customer_name || null
+  return null
+}
+
 async function loadCustomerBookings(
   db: SupabaseClient,
   accountId: string,
-  contactId: string,
-  phone: string,
-): Promise<CustomerBookingRow[] | null> {
+  who: CustomerIdentity,
+): Promise<{ owned: CustomerBookingRow[]; typed: CustomerBookingRow[] } | null> {
   const base = 'id, contact_id, service, starts_at, ends_at, contact:contacts(name, phone)'
   const query = (columns: string) =>
     db
@@ -950,15 +1031,10 @@ async function loadCustomerBookings(
     console.error('[ai booking] loadCustomerBookings failed:', error)
     return null
   }
-  return ((data ?? []) as unknown as CustomerBookingRow[]).filter(
-    (b) =>
-      b.contact_id === contactId ||
-      phonesMatch(b.customer_phone, phone) ||
-      phonesMatch(b.contact?.phone, phone),
-  )
+  return classifyCustomerBookings((data ?? []) as unknown as CustomerBookingRow[], who)
 }
 
-function toManaged(b: CustomerBookingRow, directory?: ClinicDirectory | null): ManagedBooking {
+function toManaged(b: CustomerBookingRow, who: CustomerIdentity, directory?: ClinicDirectory | null): ManagedBooking {
   const professional =
     directory && b.professional_id ? directory.professionals.find((p) => p.id === b.professional_id) : undefined
   const kind = (b.kind ?? 'appointment') as ManagedBooking['kind']
@@ -970,49 +1046,99 @@ function toManaged(b: CustomerBookingRow, directory?: ClinicDirectory | null): M
     endsAt: b.ends_at,
     date: businessDate(b.starts_at),
     time: businessTime(b.starts_at),
-    customerName: b.customer_name || b.contact?.name || null,
+    customerName: visibleCustomerName(b, who),
     ...(professional ? { professional: professional.name } : {}),
     ...(b.party_size ? { partySize: b.party_size } : {}),
     ...(b.event_status ? { eventStatus: b.event_status } : {}),
   }
 }
 
-/** Upcoming confirmed appointments booked with this phone number (or
- *  from this same contact). */
+const ASK_REFERENCE =
+  'For privacy their details are hidden: ask the customer for the reference code from their confirmation message (e.g. CITA-3F9A2C, RES-…, EVT-…) and call find_appointments again with the phone and that reference. Never guess or read out details.'
+
+/** What `find_appointments` answers. */
+export interface CustomerBookingsLookup {
+  appointments: ManagedBooking[]
+  /** Upcoming bookings matched only by the typed phone, still hidden. */
+  locked?: number
+  note?: string
+}
+
+/** Pure part of `findCustomerBookings`, for tests. */
+export function customerBookingsLookup(
+  match: { owned: CustomerBookingRow[]; typed: CustomerBookingRow[] },
+  who: CustomerIdentity & { reference?: string },
+  directory?: ClinicDirectory | null,
+): CustomerBookingsLookup {
+  const unlocked = who.reference ? match.typed.filter((b) => referenceMatches(b.id, who.reference!)) : []
+  const appointments = [...match.owned, ...unlocked]
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+    .map((b) => toManaged(b, who, directory))
+  const locked = match.typed.length - unlocked.length
+  if (locked > 0) {
+    return {
+      appointments,
+      locked,
+      note:
+        who.reference && unlocked.length === 0
+          ? `That reference does not match the ${locked} upcoming booking(s) made with that phone number from another chat. ${ASK_REFERENCE}`
+          : `${locked} more upcoming booking(s) were made with that phone number from another chat. ${ASK_REFERENCE}`,
+    }
+  }
+  return appointments.length > 0 ? { appointments } : { appointments, note: 'No upcoming appointment was found for that phone number.' }
+}
+
+/** Upcoming confirmed appointments of this contact or verified phone,
+ *  plus the ones booked with the typed phone that the reference unlocks
+ *  (the rest are only counted). */
 export async function findCustomerBookings(
   db: SupabaseClient,
-  args: { accountId: string; contactId: string; phone: string; directory?: ClinicDirectory | null },
-): Promise<ManagedBooking[]> {
-  const rows = await loadCustomerBookings(db, args.accountId, args.contactId, args.phone)
-  return (rows ?? []).map((b) => toManaged(b, args.directory))
+  args: CustomerIdentity & { accountId: string; reference?: string; directory?: ClinicDirectory | null },
+): Promise<CustomerBookingsLookup> {
+  const match = await loadCustomerBookings(db, args.accountId, args)
+  if (!match) return { appointments: [], note: 'The appointments could not be looked up right now.' }
+  return customerBookingsLookup(match, args, args.directory)
+}
+
+/** Pure part of `pickCustomerBooking`, for tests. */
+export function pickFromCustomerBookings<T extends CustomerBookingRow>(
+  match: { owned: T[]; typed: T[] },
+  who: CustomerIdentity & { reference?: string },
+  directory?: ClinicDirectory | null,
+): { booking: T } | { error: string; appointments?: ManagedBooking[] } {
+  const { owned, typed } = match
+  const managed = (b: T) => toManaged(b, who, directory)
+  if (owned.length === 0 && typed.length === 0) {
+    return { error: 'no upcoming appointment was found for that phone number' }
+  }
+  const reference = who.reference
+  if (reference) {
+    const match = owned.find((b) => referenceMatches(b.id, reference)) ?? typed.find((b) => referenceMatches(b.id, reference))
+    if (match) return { booking: match }
+    return {
+      error: 'no upcoming appointment with that reference was found for that phone number',
+      ...(owned.length > 0 ? { appointments: owned.map(managed) } : {}),
+    }
+  }
+  if (owned.length === 1 && typed.length === 0) return { booking: owned[0] }
+  if (owned.length === 0) {
+    return { error: `${typed.length} upcoming booking(s) were made with that phone number from another chat. ${ASK_REFERENCE}` }
+  }
+  return {
+    error: 'several appointments match; ask the customer which one (by reference, date or service)',
+    appointments: owned.map(managed),
+  }
 }
 
 /** Pick the one booking a reschedule/cancel refers to, or explain why
  *  it can't be picked. */
 async function pickCustomerBooking(
   db: SupabaseClient,
-  args: { accountId: string; contactId: string; phone: string; reference?: string; directory?: ClinicDirectory | null },
+  args: CustomerIdentity & { accountId: string; reference?: string; directory?: ClinicDirectory | null },
 ): Promise<{ booking: CustomerBookingRow } | { error: string; appointments?: ManagedBooking[] }> {
-  const managed = (b: CustomerBookingRow) => toManaged(b, args.directory)
-  const rows = await loadCustomerBookings(db, args.accountId, args.contactId, args.phone)
-  if (!rows) return { error: 'the appointments could not be looked up' }
-  if (rows.length === 0) {
-    return { error: 'no upcoming appointment was found for that phone number' }
-  }
-  const reference = args.reference
-  if (reference) {
-    const match = rows.find((b) => referenceMatches(b.id, reference))
-    if (match) return { booking: match }
-    return {
-      error: 'no upcoming appointment with that reference was found for that phone number',
-      appointments: rows.map(managed),
-    }
-  }
-  if (rows.length === 1) return { booking: rows[0] }
-  return {
-    error: 'several appointments match; ask the customer which one (by reference, date or service)',
-    appointments: rows.map(managed),
-  }
+  const match = await loadCustomerBookings(db, args.accountId, args)
+  if (!match) return { error: 'the appointments could not be looked up' }
+  return pickFromCustomerBookings(match, args, args.directory)
 }
 
 async function annotate(
@@ -1047,6 +1173,8 @@ export async function rescheduleAiBooking(
     contactId: string
     conversationId: string
     phone: string
+    /** The sender's phone as the channel verified it (WhatsApp only). */
+    trustedPhone?: string | null
     reference?: string
     startsAt: string
     endsAt: string
@@ -1127,7 +1255,7 @@ export async function rescheduleAiBooking(
         endsAt,
         service: booking.service,
         reference,
-        customerName: booking.customer_name || booking.contact?.name || undefined,
+        customerName: visibleCustomerName(booking, args) || undefined,
         ...(professional ? { professionalId: professional.id, professionalName: professional.name } : {}),
       },
     }
@@ -1140,7 +1268,7 @@ export async function rescheduleAiBooking(
 /** Move a table reservation: same party and length, tables re-picked. */
 async function rescheduleTable(
   db: SupabaseClient,
-  args: {
+  args: CustomerIdentity & {
     accountId: string
     conversationId: string
     startsAt: string
@@ -1177,7 +1305,7 @@ async function rescheduleTable(
       endsAt: moved.endsAt ?? booking.ends_at,
       service: booking.service,
       reference,
-      customerName: booking.customer_name || booking.contact?.name || undefined,
+      customerName: visibleCustomerName(booking, args) || undefined,
     },
   }
 }
@@ -1193,6 +1321,8 @@ export async function cancelAiBooking(
     contactId: string
     conversationId: string
     phone: string
+    /** The sender's phone as the channel verified it (WhatsApp only). */
+    trustedPhone?: string | null
     reference?: string
     directory?: ClinicDirectory | null
   },

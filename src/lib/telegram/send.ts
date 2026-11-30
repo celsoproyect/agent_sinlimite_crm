@@ -12,6 +12,7 @@
 
 import { isModuleEnabled, type EnabledModules } from '@/lib/modules'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { readTelegramBotToken } from './secrets'
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org'
 
@@ -160,18 +161,19 @@ export async function notifyOwner(db: SupabaseClient, accountId: string, text: s
       return
     }
     if (!isModuleEnabled(account.enabled_modules as EnabledModules | null, 'telegram')) return
-    if (!account.telegram_notify_enabled || !account.telegram_bot_token || !account.telegram_chat_id) {
+    const botToken = readTelegramBotToken(account.telegram_bot_token)
+    if (!account.telegram_notify_enabled || !botToken || !account.telegram_chat_id) {
       console.warn('[telegram] notifyOwner: skipped — notifications not configured/enabled', {
         accountId,
         notifyEnabled: account.telegram_notify_enabled,
-        hasBotToken: Boolean(account.telegram_bot_token),
+        hasBotToken: Boolean(botToken),
         hasChatId: Boolean(account.telegram_chat_id),
       })
       return
     }
 
     await sendTelegramMessage({
-      botToken: account.telegram_bot_token,
+      botToken,
       chatId: account.telegram_chat_id,
       text,
     })
@@ -187,7 +189,8 @@ export async function notifyOwner(db: SupabaseClient, accountId: string, text: s
  * Telegram on every update as `X-Telegram-Bot-Api-Secret-Token` — the
  * webhook route rejects anything that doesn't match
  * `accounts.telegram_webhook_secret`, so a caller who merely knows/
- * guesses an `accountId` can't feed it forged updates.
+ * guesses an `accountId` can't feed it forged updates. The row keeps only
+ * a hash of it (`hashTelegramWebhookSecret` in ./secrets).
  */
 export async function setTelegramWebhook(args: {
   botToken: string

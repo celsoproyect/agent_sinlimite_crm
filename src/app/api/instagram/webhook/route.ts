@@ -3,6 +3,7 @@ import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
 import { processInstagramWebhook } from '@/lib/instagram/inbound'
 import type { InstagramWebhookBody } from '@/lib/instagram/webhook'
 import { safeErrorSummary } from '@/lib/meta/log'
+import { safeEqual } from '@/lib/security/safe-compare'
 
 // Instagram webhooks (module `instagram`, migration 078). Configured in
 // the Meta app under Instagram → API setup with Instagram login →
@@ -15,8 +16,7 @@ export async function GET(request: Request) {
   const expected = process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN
   if (
     searchParams.get('hub.mode') === 'subscribe' &&
-    expected &&
-    searchParams.get('hub.verify_token') === expected &&
+    safeEqual(searchParams.get('hub.verify_token'), expected) &&
     searchParams.get('hub.challenge')
   ) {
     return new Response(searchParams.get('hub.challenge'), { status: 200, headers: { 'Content-Type': 'text/plain' } })

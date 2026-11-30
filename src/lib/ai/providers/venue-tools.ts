@@ -9,6 +9,12 @@ import type {
 } from '@/lib/restaurant/engine'
 import type { EventAvailability, EventAvailabilityArgs, EventRequestInput, EventRequestResult } from '@/lib/events/engine'
 import { propertyToolDefinitions, runPropertyTool, type RealEstateToolExec } from './property-tools'
+import {
+  AI_BOOKING_MAX_NAME,
+  AI_BOOKING_MAX_NOTES,
+  cleanBookingText,
+  normalizeBookingPhone,
+} from '@/lib/bookings/ai-limits'
 
 // ============================================================
 // Restaurant and events tools (migration 068), shared by both adapters
@@ -216,7 +222,21 @@ function hhmm(raw: string): string | undefined {
 }
 
 function phoneOk(phone: string): boolean {
-  return phone.replace(/\D/g, '').length >= 7
+  return phone !== ''
+}
+
+/** Customer-dictated fields, capped like every AI booking (ai-limits). */
+function customerName(args: Args): string {
+  return cleanBookingText(args.customerName, AI_BOOKING_MAX_NAME, { stripLinks: true })
+}
+function customerPhone(args: Args): string {
+  return normalizeBookingPhone(args.customerPhone)
+}
+function notesOf(args: Args, key = 'notes'): string | null {
+  return cleanBookingText(args[key], AI_BOOKING_MAX_NOTES) || null
+}
+function shortText(args: Args, key: string, max: number): string {
+  return cleanBookingText(args[key], max, { stripLinks: true })
 }
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -287,25 +307,25 @@ export async function runVenueTool(venue: VenueTools, name: string, rawArgs: unk
     if (r && name === BOOK_TABLE_TOOL_NAME) {
       const startsAt = normalizeAiTimestamp(str(args, 'startsAt'))
       const partySize = int(args, 'party_size')
-      const customerName = str(args, 'customerName').slice(0, 100)
-      const customerPhone = str(args, 'customerPhone').slice(0, 40)
+      const name = customerName(args)
+      const phone = customerPhone(args)
       if (!startsAt) return JSON.stringify({ confirmed: false, error: 'startsAt must be one of the offered times.' })
       if (!partySize) return JSON.stringify({ confirmed: false, error: 'party_size is required.' })
-      if (!customerName) return JSON.stringify({ confirmed: false, error: 'customerName is required: ask for their full name.' })
-      if (!phoneOk(customerPhone)) return JSON.stringify({ confirmed: false, error: 'customerPhone is required: ask for their phone number.' })
+      if (!name) return JSON.stringify({ confirmed: false, error: 'customerName is required: ask for their full name.' })
+      if (!phoneOk(phone)) return JSON.stringify({ confirmed: false, error: 'customerPhone is required: ask for their phone number (7 to 15 digits).' })
       const seatingRaw = str(args, 'seating')
       const seating: TableSeating | undefined = seatingRaw === 'joined' || seatingRaw === 'separate' ? seatingRaw : undefined
       const input: TableReservationInput = {
         startsAt,
         partySize,
         durationMinutes: int(args, 'duration_minutes'),
-        customerName,
-        customerPhone,
+        customerName: name,
+        customerPhone: phone,
         seating,
         customerAgreed: args.customer_agreed === true,
         ...(str(args, 'area') ? { area: str(args, 'area') } : {}),
-        occasion: str(args, 'occasion') || null,
-        notes: str(args, 'notes') || null,
+        occasion: shortText(args, 'occasion', 80) || null,
+        notes: notesOf(args),
         preorder: r.allowPreorder ? parsePreorder(args.preorder) ?? null : null,
       }
       if (!r.book) return JSON.stringify({ confirmed: true, note: 'Test mode: nothing was saved.' })
@@ -327,20 +347,20 @@ export async function runVenueTool(venue: VenueTools, name: string, rawArgs: unk
     if (r && name === JOIN_WAITLIST_TOOL_NAME) {
       const date = str(args, 'date')
       const partySize = int(args, 'party_size')
-      const customerName = str(args, 'customerName')
-      const customerPhone = str(args, 'customerPhone')
+      const name = customerName(args)
+      const phone = customerPhone(args)
       if (!date || !partySize) return JSON.stringify({ added: false, error: 'date and party_size are required.' })
-      if (!customerName || !phoneOk(customerPhone)) {
+      if (!name || !phoneOk(phone)) {
         return JSON.stringify({ added: false, error: 'customerName and customerPhone are required.' })
       }
       if (!r.waitlist) return JSON.stringify({ added: true, note: 'Test mode: nothing was saved.' })
       const out = await r.waitlist({
         date,
         partySize,
-        preferredTime: str(args, 'preferred_time') || undefined,
-        customerName,
-        customerPhone,
-        notes: str(args, 'notes') || null,
+        preferredTime: shortText(args, 'preferred_time', 20) || undefined,
+        customerName: name,
+        customerPhone: phone,
+        notes: notesOf(args),
       })
       return JSON.stringify(
         out.added
@@ -374,12 +394,12 @@ export async function runVenueTool(venue: VenueTools, name: string, rawArgs: unk
       const date = str(args, 'date')
       const time = hhmm(str(args, 'time'))
       const guests = int(args, 'guests')
-      const customerName = str(args, 'customerName')
-      const customerPhone = str(args, 'customerPhone')
+      const name = customerName(args)
+      const phone = customerPhone(args)
       if (!hallId || !date || !time || !guests) {
         return JSON.stringify({ requested: false, error: 'hall_id, date, time and guests are required.' })
       }
-      if (!customerName || !phoneOk(customerPhone)) {
+      if (!name || !phoneOk(phone)) {
         return JSON.stringify({ requested: false, error: 'customerName and customerPhone are required.' })
       }
       if (!e.request) return JSON.stringify({ requested: true, note: 'Test mode: nothing was saved.' })
@@ -390,10 +410,10 @@ export async function runVenueTool(venue: VenueTools, name: string, rawArgs: unk
         time,
         hours: int(args, 'hours'),
         guests,
-        eventType: str(args, 'event_type') || undefined,
-        customerName,
-        customerPhone,
-        notes: str(args, 'notes') || null,
+        eventType: shortText(args, 'event_type', 60) || undefined,
+        customerName: name,
+        customerPhone: phone,
+        notes: notesOf(args),
       })
       return JSON.stringify(out)
     }

@@ -4,6 +4,9 @@
 // (/onboarding) until they finish or skip it (migration 088, module
 // `onboarding`). Headless. Super admins are never redirected, and before
 // 088 the API reports the wizard as completed, so nothing changes there.
+// A login whose temporary password must change (app_metadata flag, set
+// by the server; see src/lib/accounts/password-flag.ts) keeps being sent
+// there even after the wizard was skipped, until the password changes.
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -42,9 +45,9 @@ export function OnboardingRedirect() {
     let cancelled = false;
     fetch("/api/onboarding", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { completed?: boolean } | null) => {
+      .then((data: { completed?: boolean; password_change_enforced?: boolean } | null) => {
         if (cancelled || !data) return;
-        if (data.completed) writeDone(accountId);
+        if (data.completed && !data.password_change_enforced) writeDone(accountId);
         else router.replace("/onboarding");
       })
       .catch(() => {
