@@ -59,6 +59,30 @@ export interface Plan extends PlanLimitsRow {
   sort_order: number
 }
 
+/**
+ * How a plan shows on the public website (migration 089). The website
+ * reads it from GET /api/public/plans (src/lib/plans/public.ts).
+ */
+export interface PlanWebsite {
+  /** The card's bullet list, one per line (the limit lines are added by the website). */
+  features: string | null
+  /** Label above the list; blank = "Incluye". */
+  features_heading: string | null
+  /** "El más elegido" tag. */
+  featured: boolean
+  /** "Hablar con ventas" instead of "Contratar plan". */
+  contact_sales: boolean
+  show_on_website: boolean
+}
+
+export const PLAN_WEBSITE_DEFAULTS: PlanWebsite = {
+  features: null,
+  features_heading: null,
+  featured: false,
+  contact_sales: false,
+  show_on_website: true,
+}
+
 export type ExtraResource = PlanResource | 'module'
 
 export interface AccountExtra {

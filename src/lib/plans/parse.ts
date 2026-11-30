@@ -10,7 +10,9 @@ import {
   type BillingInterval,
   type ExtraResource,
   type PlanLimitsRow,
+  type PlanWebsite,
 } from './types'
+import { featureLines } from './public'
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -80,6 +82,25 @@ export function parsePlanInput(body: unknown): Parsed<PlanInput> {
       is_active: b.is_active !== false,
       sort_order: Number.isInteger(sortRaw) ? sortRaw : 0,
     },
+  }
+}
+
+/**
+ * The website fields of the plan form (migration 089). Never fails: bad
+ * values fall back to the defaults. The feature list is stored cleaned,
+ * one line per bullet.
+ */
+export function parsePlanWebsiteInput(body: unknown): PlanWebsite {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  const lines = featureLines(typeof b.features === 'string' ? b.features : '')
+  const heading =
+    typeof b.features_heading === 'string' ? b.features_heading.trim().slice(0, 80) : ''
+  return {
+    features: lines.length ? lines.join('\n') : null,
+    features_heading: heading || null,
+    featured: b.featured === true,
+    contact_sales: b.contact_sales === true,
+    show_on_website: b.show_on_website !== false,
   }
 }
 

@@ -33,11 +33,13 @@ import { MODULE_KEYS, isModuleEnabled, type EnabledModules } from '@/lib/modules
 import {
   PLAN_LIMIT_COLUMN,
   PLAN_RESOURCES,
+  PLAN_WEBSITE_DEFAULTS,
   type BillingInterval,
   type Plan,
+  type PlanWebsite,
 } from '@/lib/plans/types';
 
-interface PlanRow extends Plan {
+interface PlanRow extends Plan, Partial<PlanWebsite> {
   account_count: number;
 }
 
@@ -52,7 +54,9 @@ export function formatMoney(price: number, currency: string, locale: string): st
 /**
  * Super admin → Planes (migration 074). The plans sold to clients: price,
  * limits (blank = unlimited) and the modules each one includes. Accounts
- * get a plan in Cuentas y consumo → Plan.
+ * get a plan in Cuentas y consumo → Plan. The "Página web" block
+ * (migration 089) sets how each plan shows on the public website, which
+ * reads them from /api/public/plans.
  */
 export function PlansPanel() {
   const t = useTranslations('SuperAdmin.plans');
@@ -60,6 +64,7 @@ export function PlansPanel() {
   const locale = useLocale();
   const [loading, setLoading] = useState(true);
   const [migrated, setMigrated] = useState(true);
+  const [websiteMigrated, setWebsiteMigrated] = useState(true);
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [editing, setEditing] = useState<PlanRow | 'new' | null>(null);
 
@@ -71,6 +76,7 @@ export function PlansPanel() {
       if (!res.ok) throw new Error(data.error);
       setPlans(data.plans ?? []);
       setMigrated(data.migrated !== false);
+      setWebsiteMigrated(data.website_migrated !== false);
     } catch {
       toast.error(t('loadFailed'));
     } finally {
@@ -126,7 +132,13 @@ export function PlansPanel() {
                       })}
                     </p>
                   </div>
-                  {!p.is_active && <SettingsChip variant="muted">{t('inactive')}</SettingsChip>}
+                  <div className="flex flex-wrap gap-1.5">
+                    {!p.is_active && <SettingsChip variant="muted">{t('inactive')}</SettingsChip>}
+                    {p.is_active && p.show_on_website === false && (
+                      <SettingsChip variant="muted">{t('hiddenOnWebsite')}</SettingsChip>
+                    )}
+                    {p.featured && <SettingsChip>{t('featuredChip')}</SettingsChip>}
+                  </div>
                 </div>
                 {p.description ? (
                   <p className="text-sm text-muted-foreground">{p.description}</p>
@@ -161,6 +173,7 @@ export function PlansPanel() {
 
       <PlanDialog
         plan={editing}
+        websiteMigrated={websiteMigrated}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -181,6 +194,11 @@ interface PlanDraft {
   modules: EnabledModules;
   is_active: boolean;
   sort_order: string;
+  features: string;
+  features_heading: string;
+  featured: boolean;
+  contact_sales: boolean;
+  show_on_website: boolean;
 }
 
 function draftFrom(plan: PlanRow | null): PlanDraft {
@@ -202,15 +220,22 @@ function draftFrom(plan: PlanRow | null): PlanDraft {
     modules,
     is_active: plan?.is_active ?? true,
     sort_order: plan ? String(plan.sort_order) : '0',
+    features: plan?.features ?? '',
+    features_heading: plan?.features_heading ?? '',
+    featured: plan?.featured ?? PLAN_WEBSITE_DEFAULTS.featured,
+    contact_sales: plan?.contact_sales ?? PLAN_WEBSITE_DEFAULTS.contact_sales,
+    show_on_website: plan?.show_on_website ?? PLAN_WEBSITE_DEFAULTS.show_on_website,
   };
 }
 
 function PlanDialog({
   plan,
+  websiteMigrated,
   onClose,
   onSaved,
 }: {
   plan: PlanRow | 'new' | null;
+  websiteMigrated: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -252,6 +277,11 @@ function PlanDialog({
         modules: draft.modules,
         is_active: draft.is_active,
         sort_order: Number(draft.sort_order) || 0,
+        features: draft.features,
+        features_heading: draft.features_heading,
+        featured: draft.featured,
+        contact_sales: draft.contact_sales,
+        show_on_website: draft.show_on_website,
       };
       const res = await fetch(
         existing ? `/api/super-admin/plans/${existing.id}` : '/api/super-admin/plans',
@@ -263,7 +293,8 @@ function PlanDialog({
       );
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error);
-      toast.success(t('saved'));
+      if (data.website_saved === false) toast.warning(t('websiteNotSaved'));
+      else toast.success(t('saved'));
       onSaved();
     } catch (err) {
       toast.error(err instanceof Error && err.message ? err.message : t('saveFailed'));
@@ -429,6 +460,62 @@ function PlanDialog({
                 value={draft.sort_order}
                 onChange={(e) => set('sort_order', e.target.value)}
               />
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <h4 className="text-sm font-semibold text-foreground">{t('websiteTitle')}</h4>
+              <p className="text-xs text-muted-foreground">{t('websiteHint')}</p>
+            </div>
+            {!websiteMigrated && (
+              <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                {t('websiteMigrationPending')}
+              </p>
+            )}
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(
+                [
+                  ['show_on_website', 'showOnWebsite'],
+                  ['featured', 'featured'],
+                  ['contact_sales', 'contactSales'],
+                ] as const
+              ).map(([key, label]) => (
+                <label
+                  key={key}
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
+                >
+                  <span className="min-w-0 text-sm text-foreground">{t(label)}</span>
+                  <Switch
+                    checked={draft[key]}
+                    onCheckedChange={(v) => set(key, !!v)}
+                    disabled={!websiteMigrated}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="plan-features-heading">{t('featuresHeading')}</Label>
+              <Input
+                id="plan-features-heading"
+                maxLength={80}
+                value={draft.features_heading}
+                placeholder={t('featuresHeadingPlaceholder')}
+                onChange={(e) => set('features_heading', e.target.value)}
+                disabled={!websiteMigrated}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="plan-features">{t('features')}</Label>
+              <Textarea
+                id="plan-features"
+                rows={6}
+                value={draft.features}
+                placeholder={t('featuresPlaceholder')}
+                onChange={(e) => set('features', e.target.value)}
+                disabled={!websiteMigrated}
+              />
+              <p className="text-xs text-muted-foreground">{t('featuresHint')}</p>
             </div>
           </div>
         </div>

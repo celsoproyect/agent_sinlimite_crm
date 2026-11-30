@@ -435,7 +435,7 @@ span.product-img { aspect-ratio: 220 / 120; }
 .period button small { font-weight: 700; font-size: 11.5px; color: var(--accent); }
 .period button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .period button[aria-pressed="true"] small { color: var(--sun); }
-.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.plans { display: grid; grid-template-columns: repeat(var(--plan-cols, 3), minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .plan { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: clamp(22px, 4vw, 28px); display: flex; flex-direction: column; gap: 18px; }
 .plan.featured { border: 2px solid var(--accent); box-shadow: var(--shadow); position: relative; }
 .plan .tag { position: absolute; top: -13px; left: 28px; background: var(--accent); color: var(--accent-ink); font: 700 12px/1 var(--body); letter-spacing: .04em; text-transform: uppercase; padding: 7px 12px; border-radius: 999px; }
@@ -955,7 +955,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         </div>
         <div class="price"><b data-base="49">$49</b><span>USD / mes</span></div>
         <p class="billed" data-billed></p>
-        <a class="btn btn-ghost" href="https://app.crm.agentesinlimite.com/signup?plan=inicial" data-signup="inicial">Contratar plan</a>
+        <a class="btn btn-ghost" href="https://app.crm.agentesinlimite.com/signup?plan=5ce67c6a-6660-40d7-a69c-3facd86776c3" data-signup="5ce67c6a-6660-40d7-a69c-3facd86776c3">Contratar plan</a>
         <span class="group">Incluye</span>
         <ul class="checks">
           <li><b>1,500</b> respuestas de IA al mes</li>
@@ -982,7 +982,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         </div>
         <div class="price"><b data-base="99">$99</b><span>USD / mes</span></div>
         <p class="billed" data-billed></p>
-        <a class="btn btn-primary" href="https://app.crm.agentesinlimite.com/signup?plan=profesional" data-signup="profesional">Contratar plan</a>
+        <a class="btn btn-primary" href="https://app.crm.agentesinlimite.com/signup?plan=156c7b6b-8366-4ba7-950c-6fcf03226fa7" data-signup="156c7b6b-8366-4ba7-950c-6fcf03226fa7">Contratar plan</a>
         <span class="group">Todo lo de Inicial, más</span>
         <ul class="checks">
           <li><b>4,000</b> respuestas de IA al mes</li>
@@ -1047,29 +1047,29 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
           </thead>
           <tbody>
             <tr class="group-row"><th colspan="4">Atención y ventas</th></tr>
-            <tr><th scope="row">Agente de IA en WhatsApp</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Chat para tu web</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Ventas con catálogo (fotos y precios)</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Base de conocimiento</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Paso a humano con aviso</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Precalificación de clientes</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-all><th scope="row">Agente de IA en WhatsApp</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-all><th scope="row">Chat para tu web</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="catalog"><th scope="row">Ventas con catálogo (fotos y precios)</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-all><th scope="row">Base de conocimiento</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-all><th scope="row">Paso a humano con aviso</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="ai_qualification"><th scope="row">Precalificación de clientes</th><td class="yes">Sí</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
             <tr class="group-row"><th colspan="4">Capacidad</th></tr>
-            <tr><th scope="row">Respuestas de IA al mes</th><td>1,500</td><td>4,000</td><td>10,000</td></tr>
-            <tr><th scope="row">Usuarios</th><td>2</td><td>5</td><td>15</td></tr>
-            <tr><th scope="row">Contactos</th><td>2,000</td><td>10,000</td><td>Ilimitados</td></tr>
-            <tr><th scope="row">Documentos en la base de conocimiento</th><td>10</td><td>30</td><td>100</td></tr>
+            <tr data-limit="ai_replies_month" data-unlimited="Ilimitadas"><th scope="row">Respuestas de IA al mes</th><td>1,500</td><td>4,000</td><td>10,000</td></tr>
+            <tr data-limit="max_users" data-unlimited="Ilimitados"><th scope="row">Usuarios</th><td>2</td><td>5</td><td>15</td></tr>
+            <tr data-limit="max_contacts" data-unlimited="Ilimitados"><th scope="row">Contactos</th><td>2,000</td><td>10,000</td><td>Ilimitados</td></tr>
+            <tr data-limit="max_kb_documents" data-unlimited="Ilimitados"><th scope="row">Documentos en la base de conocimiento</th><td>10</td><td>30</td><td>100</td></tr>
             <tr class="group-row"><th colspan="4">Agenda y seguimiento</th></tr>
-            <tr><th scope="row">Citas agendadas por la IA</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Recordatorios automáticos</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Citas desde el chat web</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Embudos y cierres</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Leads de formularios</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Automatizaciones</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Google Calendar</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="agenda"><th scope="row">Citas agendadas por la IA</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="agenda"><th scope="row">Recordatorios automáticos</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="widget_booking"><th scope="row">Citas desde el chat web</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="pipelines"><th scope="row">Embudos y cierres</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="leads"><th scope="row">Leads de formularios</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="automations"><th scope="row">Automatizaciones</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-module="google_calendar"><th scope="row">Google Calendar</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
             <tr class="group-row"><th colspan="4">Control</th></tr>
-            <tr><th scope="row">Reportes</th><td>Básicos</td><td class="yes">Completos</td><td class="yes">Completos</td></tr>
-            <tr><th scope="row">Asistente en Telegram y resumen semanal</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr><th scope="row">Módulo de sector</th><td>+$29</td><td>+$29</td><td class="yes">1 incluido</td></tr>
+            <tr data-module="ai_messages" data-yes="Completos" data-no="Básicos"><th scope="row">Reportes</th><td>Básicos</td><td class="yes">Completos</td><td class="yes">Completos</td></tr>
+            <tr data-module="telegram"><th scope="row">Asistente en Telegram y resumen semanal</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
+            <tr data-default="+$29"><th scope="row">Módulo de sector</th><td>+$29</td><td>+$29</td><td class="yes">1 incluido</td></tr>
             <tr><th scope="row">Configuración asistida</th><td class="no">—</td><td class="no">—</td><td class="yes">Sí</td></tr>
           </tbody>
         </table>
@@ -1319,11 +1319,19 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     periodBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
     document.querySelectorAll('.plan').forEach(function (plan) {
       var priceEl = plan.querySelector('[data-base]');
+      var sym = priceEl.getAttribute('data-symbol') || '$';
+      var billed = plan.querySelector('[data-billed]');
+      // A yearly plan already has its own price: no period discount.
+      if (priceEl.getAttribute('data-interval') === 'year') {
+        priceEl.textContent = sym + Math.round(+priceEl.getAttribute('data-base')).toLocaleString('en-US');
+        billed.textContent = 'Facturado cada año';
+        return;
+      }
       var monthly = Math.round(+priceEl.getAttribute('data-base') * (1 - off));
-      priceEl.textContent = '$' + monthly;
-      plan.querySelector('[data-billed]').textContent = months === 1
+      priceEl.textContent = sym + monthly.toLocaleString('en-US');
+      billed.textContent = months === 1
         ? 'Facturado cada mes'
-        : 'Facturado $' + (monthly * months).toLocaleString('en-US') + ' cada ' + months + ' meses';
+        : 'Facturado ' + sym + (monthly * months).toLocaleString('en-US') + ' cada ' + months + ' meses';
     });
     document.querySelectorAll('[data-addon]').forEach(function (el) {
       el.textContent = '+$' + Math.round(+el.getAttribute('data-addon') * (1 - off));
@@ -1335,6 +1343,135 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
   }
   periodBtns.forEach(function (b) { b.addEventListener('click', function () { applyPeriod(b); }); });
   applyPeriod(periodBtns[0]);
+
+  // Plans come live from the app (Super admin -> Planes): price, limits,
+  // the list under each card and the compare table. The hand-written
+  // cards above stay when the app doesn't answer or has no plans.
+  var PLANS_URL = 'https://app.crm.agentesinlimite.com/api/public/plans';
+  function node(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function fmt(v) { return Number(v).toLocaleString('en-US'); }
+  // The amount lines go first in each list, as [plain, bold, plain].
+  function limitLine(key, v) {
+    var one = v === 1;
+    switch (key) {
+      case 'ai_replies_month': return v == null ? ['Respuestas de IA ', 'ilimitadas', ' al mes'] : ['', fmt(v), one ? ' respuesta de IA al mes' : ' respuestas de IA al mes'];
+      case 'max_users': return v == null ? ['Usuarios ', 'ilimitados', ''] : ['', fmt(v), one ? ' usuario' : ' usuarios'];
+      case 'max_contacts': return v == null ? ['Contactos ', 'ilimitados', ''] : ['', fmt(v), one ? ' contacto' : ' contactos'];
+      case 'max_kb_documents': return v == null ? ['Documentos ', 'ilimitados', ' en la base de conocimiento'] : ['', fmt(v), one ? ' documento en la base de conocimiento' : ' documentos en la base de conocimiento'];
+    }
+    return null;
+  }
+  function planCard(p) {
+    var card = node('article', p.featured ? 'plan featured' : 'plan');
+    if (p.featured) card.appendChild(node('span', 'tag', 'El más elegido'));
+    var head = node('div');
+    head.appendChild(node('h3', null, p.name));
+    if (p.description) head.appendChild(node('p', 'for', p.description));
+    card.appendChild(head);
+    var price = node('div', 'price');
+    var b = node('b');
+    b.setAttribute('data-base', String(p.price));
+    b.setAttribute('data-symbol', p.currency === 'USD' ? '$' : p.currency + ' ');
+    if (p.billing_interval === 'year') b.setAttribute('data-interval', 'year');
+    price.appendChild(b);
+    price.appendChild(node('span', null, p.currency + (p.billing_interval === 'year' ? ' / año' : ' / mes')));
+    card.appendChild(price);
+    var billed = node('p', 'billed');
+    billed.setAttribute('data-billed', '');
+    card.appendChild(billed);
+    var btn;
+    if (p.contact_sales) {
+      btn = node('a', 'btn btn-ghost', 'Hablar con ventas');
+      btn.href = '#demo';
+    } else {
+      btn = node('a', p.featured ? 'btn btn-primary' : 'btn btn-ghost', 'Contratar plan');
+      btn.setAttribute('data-signup', p.id);
+      btn.href = 'https://app.crm.agentesinlimite.com/signup?plan=' + encodeURIComponent(p.id);
+    }
+    card.appendChild(btn);
+    card.appendChild(node('span', 'group', p.features_heading || 'Incluye'));
+    var ul = node('ul', 'checks');
+    ['ai_replies_month', 'max_users', 'max_contacts', 'max_kb_documents'].forEach(function (key) {
+      var parts = limitLine(key, p.limits ? p.limits[key] : null);
+      var li = node('li');
+      if (parts[0]) li.appendChild(document.createTextNode(parts[0]));
+      li.appendChild(node('b', null, parts[1]));
+      if (parts[2]) li.appendChild(document.createTextNode(parts[2]));
+      ul.appendChild(li);
+    });
+    (p.features || []).forEach(function (f) { ul.appendChild(node('li', null, f)); });
+    card.appendChild(ul);
+    return card;
+  }
+  function yesCell(text) { return node('td', 'yes', text || 'Sí'); }
+  function noCell(text) { return text ? node('td', null, text) : node('td', 'no', '—'); }
+  // Compare table: a column per plan. Rows say where their value comes
+  // from: data-limit (a limit), data-module (a module of the plan),
+  // data-all (every plan). Other rows keep the hand-written cell of the
+  // plan with the same name, or data-default for a new plan.
+  function renderCompare(plans) {
+    var table = document.querySelector('.compare table');
+    if (!table || !table.tHead || !table.tBodies[0]) return;
+    var headRow = table.tHead.rows[0];
+    var oldNames = [];
+    while (headRow.cells.length > 1) {
+      oldNames.push(headRow.cells[1].textContent.trim().toLowerCase());
+      headRow.deleteCell(1);
+    }
+    plans.forEach(function (p) {
+      var th = node('th', null, p.name);
+      th.setAttribute('scope', 'col');
+      headRow.appendChild(th);
+    });
+    Array.prototype.forEach.call(table.tBodies[0].rows, function (row) {
+      if (row.classList.contains('group-row')) { row.cells[0].colSpan = plans.length + 1; return; }
+      var old = [];
+      while (row.cells.length > 1) { old.push(row.cells[1]); row.removeChild(row.cells[1]); }
+      var limit = row.getAttribute('data-limit');
+      var mod = row.getAttribute('data-module');
+      plans.forEach(function (p) {
+        var td;
+        if (limit) {
+          var v = p.limits ? p.limits[limit] : null;
+          td = node('td', null, v == null ? (row.getAttribute('data-unlimited') || 'Ilimitado') : fmt(v));
+        } else if (row.hasAttribute('data-all')) {
+          td = yesCell(row.getAttribute('data-yes'));
+        } else if (mod) {
+          td = (p.modules || []).indexOf(mod) >= 0 ? yesCell(row.getAttribute('data-yes')) : noCell(row.getAttribute('data-no'));
+        } else {
+          var i = oldNames.indexOf(String(p.name).trim().toLowerCase());
+          td = i >= 0 ? old[i] : noCell(row.getAttribute('data-default'));
+        }
+        row.appendChild(td);
+      });
+    });
+  }
+  function renderPlans(plans) {
+    var grid = document.querySelector('.plans');
+    if (!grid) return;
+    var cards = plans.map(planCard);
+    while (grid.firstChild) grid.removeChild(grid.firstChild);
+    cards.forEach(function (c) { grid.appendChild(c); });
+    grid.style.setProperty('--plan-cols', String(Math.min(plans.length, 4)));
+    renderCompare(plans);
+    var pressed = document.querySelector('.period button[aria-pressed="true"]') || periodBtns[0];
+    applyPeriod(pressed);
+  }
+  if (window.fetch) {
+    fetch(PLANS_URL, { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        var plans = data && data.plans;
+        if (!plans || !plans.length) return;
+        try { renderPlans(plans); } catch (e) { /* keep the hand-written cards */ }
+      })
+      .catch(function () { /* keep the hand-written cards */ });
+  }
 
   // Demo form: no backend yet.
   // The demo request goes out as a WhatsApp message to the business line,
