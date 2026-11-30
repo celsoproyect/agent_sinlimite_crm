@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Loader2, MailX, MessageSquare, UsersRound } from "lucide-react";
 import { PublicSignupForm } from "./public-signup-form";
+import { SignupBackdrop } from "./signup-shell";
 import { pickSignupPlan, type SignupPlan } from "@/lib/accounts/signup-plans";
 
 // `useSearchParams` opts the component out of static prerendering
@@ -112,7 +113,9 @@ function SignupPageInner() {
                   siteKey: body.site_key || null,
                   trialDays: body.trial_days ?? 14,
                   plans,
-                  planId: pickSignupPlan(plans, wantedPlan)?.id ?? body.default_plan_id ?? plans[0]?.id ?? null,
+                  // A plan only when the website picked one ("Contratar plan");
+                  // none = "Prueba gratis" on the default plan.
+                  planId: pickSignupPlan(plans, wantedPlan)?.id ?? null,
                   trialPlanId: body.default_plan_id ?? null,
                 }
               : { status: "no_invite" },
@@ -217,14 +220,16 @@ function SignupPageInner() {
 
   if (gate.status === "loading") {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <Card className="w-full max-w-sm border-border bg-card">
-          <CardContent className="flex flex-col items-center gap-3 py-12">
-            <Loader2 className="size-6 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground">{t("verifying")}</p>
-          </CardContent>
-        </Card>
-      </div>
+      <SignupBackdrop>
+        <div className="flex min-h-dvh items-center justify-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <Card className="w-full max-w-sm border-border bg-card">
+            <CardContent className="flex flex-col items-center gap-3 py-12">
+              <Loader2 className="size-6 animate-spin text-primary" />
+              <p className="text-sm text-muted-foreground">{t("verifying")}</p>
+            </CardContent>
+          </Card>
+        </div>
+      </SignupBackdrop>
     );
   }
 

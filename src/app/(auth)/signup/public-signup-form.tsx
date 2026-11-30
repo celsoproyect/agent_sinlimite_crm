@@ -4,13 +4,22 @@
 // → Registro has it open. Everything happens on the server
 // (POST /api/auth/signup): rate limits, honeypot, Turnstile (only when
 // its keys are set, i.e. siteKey isn't null), Supabase signup
-// (confirmation email) and the plan picked on the website, as a trial
-// until the payment gateway exists.
+// (confirmation email). Two modes:
+// - no plan ("Prueba gratis 14 días"): the default plan with its free
+//   days; the plan card shows it, nothing to pick.
+// - a plan picked on the website ("Contratar plan"): no free days; the
+//   card shows its price and the plan can still be switched. The account
+//   waits for its payment (pending payment) until the gateway exists.
+// The page around it is SignupShell.
 
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { CheckCircle, Sparkles } from "lucide-react";
+import { CheckCircle } from "lucide-react";
+
+import { useBranding } from "@/hooks/use-branding";
+import { BrandLogo } from "@/components/layout/brand-logo";
+import { SignupBackdrop, SignupShell } from "./signup-shell";
 
 import { LEGAL_OWNER, legalUrl } from "@/lib/legal";
 import { BUSINESS_TYPES, type BusinessType } from "@/lib/accounts/business-types";
@@ -49,16 +58,24 @@ const ERROR_KEY: Record<string, string> = {
   email_rate_limited: "errEmailRateLimited",
 };
 
-function planPrice(plan: SignupPlan, locale: string): string {
+/** "$49 USD", "$1,195 DOP": the symbol plus the code, as on the website. */
+function planPrice(plan: SignupPlan): string {
+  const currency = (plan.currency || "USD").toUpperCase();
   try {
-    return new Intl.NumberFormat(locale, {
+    const amount = new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: plan.currency || "USD",
+      currency,
+      currencyDisplay: "narrowSymbol",
       maximumFractionDigits: Number.isInteger(Number(plan.price)) ? 0 : 2,
     }).format(Number(plan.price));
+    return `${amount} ${currency}`;
   } catch {
-    return `${plan.currency} ${plan.price}`;
+    return `${currency} ${plan.price}`;
   }
+}
+
+function planLabel(plan: SignupPlan, t: (key: string, values: { price: string }) => string): string {
+  return `${plan.name} · ${t(plan.billing_interval === "year" ? "perYear" : "perMonth", { price: planPrice(plan) })}`;
 }
 
 export function PublicSignupForm({
@@ -71,10 +88,12 @@ export function PublicSignupForm({
   siteKey: string | null;
   trialDays: number;
   plans: SignupPlan[];
+  /** The plan picked with "Contratar plan"; null = the free trial. */
   initialPlanId: string | null;
-  /** The only plan with free trial days ("Prueba gratis"). */
+  /** The default plan, the only one with free days ("Prueba gratis"). */
   trialPlanId: string | null;
 }) {
+  const { companyName, logoUrl, logoLightUrl } = useBranding();
   const t = useTranslations("PublicSignup");
   const tType = useTranslations("BusinessTypes");
   const tAuth = useTranslations("AuthPages");
@@ -83,8 +102,11 @@ export function PublicSignupForm({
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [businessType, setBusinessType] = useState<BusinessType>("general");
+  // Fixed for the whole visit: the free trial never turns into a paid
+  // plan in the picker (and back), it comes from the link.
+  const paid = !!initialPlanId;
   const [planId, setPlanId] = useState<string>(initialPlanId ?? "");
-  const isTrial = !planId || planId === trialPlanId;
+  const shownPlan = plans.find((p) => p.id === (paid ? planId : trialPlanId)) ?? null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -113,7 +135,7 @@ export function PublicSignupForm({
           full_name: fullName,
           business_name: businessName,
           business_type: businessType,
-          ...(planId ? { plan_id: planId } : {}),
+          ...(paid && planId ? { plan_id: planId } : {}),
           email,
           password,
           accept_terms: accept,
@@ -149,10 +171,11 @@ export function PublicSignupForm({
     setLoading(false);
   };
 
-  const shell = "flex min-h-dvh items-center justify-center bg-background px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]";
+  const shell = "flex min-h-dvh items-center justify-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]";
 
   if (sent) {
     return (
+      <SignupBackdrop>
       <div className={shell}>
         <Card className="w-full max-w-sm border-border bg-card">
           <CardHeader className="items-center justify-items-center text-center">
@@ -174,19 +197,25 @@ export function PublicSignupForm({
           </CardContent>
         </Card>
       </div>
+      </SignupBackdrop>
     );
   }
 
   return (
-    <div className={shell}>
-      <Card className="w-full max-w-md border-border bg-card">
+    <SignupShell paid={paid} trialDays={trialDays}>
+      <Card className="w-full border-border bg-card/95 shadow-xl shadow-black/10 backdrop-blur-sm">
         <CardHeader className="items-center justify-items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <Sparkles className="h-6 w-6 text-primary" />
-          </div>
+          <BrandLogo
+            logoUrl={logoUrl}
+            logoLightUrl={logoLightUrl}
+            alt={companyName}
+            width={240}
+            height={72}
+            className="mb-3 h-14 w-auto max-w-[220px] object-contain"
+          />
           <CardTitle className="text-xl text-foreground">{t("title")}</CardTitle>
           <CardDescription className="text-muted-foreground">
-            {isTrial ? t("description", { days: trialDays }) : t("descriptionPaid")}
+            {paid ? t("descriptionPaid") : t("description", { days: trialDays })}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -210,23 +239,38 @@ export function PublicSignupForm({
               />
             </div>
 
-            {plans.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <Label className="text-muted-foreground">{t("plan")}</Label>
-                <Select value={planId} onValueChange={(v) => setPlanId(v ?? "")}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {plans.map((plan) => (
-                      <SelectItem key={plan.id} value={plan.id}>
-                        {plan.name} · {t(plan.billing_interval === "year" ? "perYear" : "perMonth", { price: planPrice(plan, locale) })}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  {isTrial ? t("planNote", { days: trialDays }) : t("planNotePaid")}
+            {shownPlan && (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[0.7rem] font-semibold tracking-wider text-muted-foreground uppercase">{t("plan")}</p>
+                    <p className="truncate text-base font-semibold text-foreground">{shownPlan.name}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-muted-foreground">{paid ? t("priceLabel") : t("trialLabel")}</p>
+                    <p className="text-lg font-bold text-primary sm:text-xl">
+                      {paid
+                        ? t(shownPlan.billing_interval === "year" ? "perYear" : "perMonth", { price: planPrice(shownPlan) })
+                        : t("trialDays", { days: trialDays })}
+                    </p>
+                  </div>
+                </div>
+                {paid && plans.length > 1 && (
+                  <Select value={planId} onValueChange={(v) => setPlanId(v ?? planId)}>
+                    <SelectTrigger className="mt-3 h-8 w-full text-xs" aria-label={t("changePlan")}>
+                      <SelectValue>{t("changePlan")}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {plans.map((plan) => (
+                        <SelectItem key={plan.id} value={plan.id}>
+                          {planLabel(plan, t)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {paid ? t("planNotePaid") : t("planNote", { days: trialDays })}
                 </p>
               </div>
             )}
@@ -243,7 +287,7 @@ export function PublicSignupForm({
               <Label className="text-muted-foreground">{t("businessType")}</Label>
               <Select value={businessType} onValueChange={(v) => setBusinessType(v as BusinessType)}>
                 <SelectTrigger className="w-full">
-                  <SelectValue />
+                  <SelectValue>{tType(businessType)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {BUSINESS_TYPES.map((type) => (
@@ -320,6 +364,6 @@ export function PublicSignupForm({
           </p>
         </CardContent>
       </Card>
-    </div>
+    </SignupShell>
   );
 }

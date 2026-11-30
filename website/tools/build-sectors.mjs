@@ -15,6 +15,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BRAND = 'Agentes Sin Límite'
 // Free trials start on WhatsApp: signup in the app is invite-only.
 const SIGNUP = 'https://wa.me/18298059191?text=' + encodeURIComponent('Hola, quiero probar la demo de Agentes Sin Límite')
+// The free trial (14 days, default plan) in the app.
+const TRIAL_SIGNUP = 'https://app.crm.agentesinlimite.com/signup'
 
 const ICONS = {
   clinicas: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
@@ -566,7 +568,7 @@ ${header}
         <p>14 días gratis. Te ayudamos a configurar el agente con tu información.</p>
       </div>
       <div class="hero-ctas cta-actions">
-        <a class="btn btn-primary" href="${SIGNUP}" target="_blank" rel="noopener">Crear mi cuenta gratis</a>
+        <a class="btn btn-primary" href="${TRIAL_SIGNUP}">Crear mi cuenta gratis</a>
         <a class="btn btn-ghost" href="../index.html#demo" style="color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent-ink) 40%, transparent)">Agendar demo</a>
       </div>
     </div>

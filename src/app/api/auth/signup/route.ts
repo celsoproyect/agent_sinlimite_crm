@@ -7,13 +7,15 @@
 //         Turnstile keys aren't set (then there is no captcha).
 //   POST  { full_name, business_name, business_type, email, password,
 //           plan_id?, captcha_token, accept_terms, website (honeypot) }
-//         plan_id = the plan picked on the website ("Contratar plan",
-//         /signup?plan=…); any active plan, else the default one. Only
-//         the default plan (Super admin → Registro) comes with the free
-//         trial days ("Prueba gratis"). Any other plan starts pending
-//         payment: plan set, `plan_status = 'suspended'`, no expiry, so
-//         the account waits on the blocking screen until the super admin
-//         activates it (Cuentas y consumo → Plan) or the gateway exists.
+//         Two ways in:
+//         - no plan_id ("Prueba gratis 14 días" on the website): the
+//           default plan (Super admin → Registro) as a free trial.
+//         - plan_id = the plan picked with "Contratar plan"
+//           (/signup?plan=…): no free days, ever. The account starts
+//           pending payment (plan set, `plan_status = 'suspended'`, no
+//           expiry) and waits on the blocking screen until the super
+//           admin activates it (Cuentas y consumo → Plan) or the payment
+//           gateway exists.
 //
 // Abuse protection, in order: per-IP and per-email rate limits, a
 // honeypot field, the Turnstile captcha (verified here when its keys are
@@ -142,8 +144,8 @@ export async function POST(request: Request) {
 
   const chosen = 'plan_id' in body ? pickSignupPlan(await loadSignupPlans(admin), body.plan_id) : null
   const planId = chosen?.id ?? settings.planId
-  // The free days belong to the default plan only.
-  const trial = planId === settings.planId
+  // The free days belong to "Prueba gratis" only (no plan picked).
+  const trial = !chosen
 
   const supabase = await createClient()
   const base = publicBaseUrl(request)

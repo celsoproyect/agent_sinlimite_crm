@@ -6,6 +6,8 @@
 export const LEGAL_OWNER = 'Infra 360 TI SRL'
 export const LEGAL_OWNER_TAX_ID = '132956168'
 export const LEGAL_SITE_URL = 'https://agentesinlimite.com'
+/** Public contact address (the website's footer). */
+export const CONTACT_EMAIL = 'contacto@agentesinlimite.com'
 
 export type LegalPage = 'privacy' | 'terms' | 'dataDeletion'
 
