@@ -39,6 +39,8 @@ export async function GET() {
       days_left: snapshot.state.daysLeft,
       suspends_at: snapshot.state.suspendsAt,
       expires_at: snapshot.expiresAt,
+      // Signed up on a plan without free days: waiting for the first payment.
+      pending_payment: snapshot.pendingPayment === true,
       limits: snapshot.limits,
       usage,
       extras: activeExtras(snapshot.extras).map((e) => ({

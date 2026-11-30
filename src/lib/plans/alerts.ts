@@ -99,6 +99,15 @@ export function dueAlerts(
       body: `El plan ${snapshot.plan.name} venció el ${day(expires)}. La cuenta se suspenderá si no se renueva.`,
       adminTitle: `El plan de ${name} venció el ${day(expires)} (sin pagar)`,
     })
+  } else if (state === 'suspended' && snapshot.pendingPayment) {
+    // Signed up on a plan without free days (public signup): waiting for
+    // the first payment, not cut off.
+    alerts.push({
+      key: 'pending_payment',
+      title: 'Tu cuenta está lista',
+      body: `Falta activar el pago del plan ${snapshot.plan.name}. Te contactaremos en breve.`,
+      adminTitle: `${name} espera la activación del plan ${snapshot.plan.name} (pendiente de pago)`,
+    })
   } else if (state === 'suspended') {
     alerts.push({
       key: `suspended:${dateKey}`,

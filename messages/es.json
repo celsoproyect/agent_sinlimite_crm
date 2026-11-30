@@ -4222,7 +4222,12 @@
     "remainingLeft": "Te quedan {count}",
     "usedUp": "Agotado",
     "resetsOn": "Se renueva el {date}",
-    "runsOutOn": "A este ritmo se agota el {date}"
+    "runsOutOn": "A este ritmo se agota el {date}",
+    "pendingPayment": {
+      "title": "Tu cuenta está lista",
+      "body": "Falta activar el pago del plan {plan}. Te contactaremos en breve, o escríbenos por WhatsApp para activarlo ahora.",
+      "cta": "Activar por WhatsApp"
+    }
   },
   "Assignment": {
     "title": "Asignación automática de chats",
@@ -4762,7 +4767,7 @@
   },
   "PublicSignup": {
     "title": "Crea tu cuenta",
-    "description": "Elige tu plan y empieza con {days} días gratis, sin tarjeta.",
+    "description": "Empieza con {days} días gratis, sin tarjeta.",
     "businessName": "Nombre del negocio",
     "businessType": "Tipo de negocio",
     "submit": "Crear mi cuenta",
@@ -4784,7 +4789,9 @@
     "plan": "Plan",
     "perMonth": "{price} / mes",
     "perYear": "{price} / año",
-    "planNote": "El plan empieza como prueba gratis. Te contactamos para activar el pago antes de que termine."
+    "planNote": "Incluye {days} días gratis. Te contactamos para activar el pago antes de que terminen.",
+    "descriptionPaid": "Crea tu cuenta y activamos tu plan al confirmar el pago.",
+    "planNotePaid": "Este plan no incluye días gratis: creamos tu cuenta y te contactamos para activar el pago."
   },
   "Onboarding": {
     "title": "Configura tu cuenta",

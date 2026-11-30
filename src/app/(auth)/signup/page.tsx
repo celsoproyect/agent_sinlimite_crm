@@ -61,6 +61,7 @@ type Gate =
       trialDays: number;
       plans: SignupPlan[];
       planId: string | null;
+      trialPlanId: string | null;
     };
 
 // Message keys (AuthPages namespace) for each closed-gate state.
@@ -112,6 +113,7 @@ function SignupPageInner() {
                   trialDays: body.trial_days ?? 14,
                   plans,
                   planId: pickSignupPlan(plans, wantedPlan)?.id ?? body.default_plan_id ?? plans[0]?.id ?? null,
+                  trialPlanId: body.default_plan_id ?? null,
                 }
               : { status: "no_invite" },
           );
@@ -233,6 +235,7 @@ function SignupPageInner() {
         trialDays={gate.trialDays}
         plans={gate.plans}
         initialPlanId={gate.planId}
+        trialPlanId={gate.trialPlanId}
       />
     );
   }

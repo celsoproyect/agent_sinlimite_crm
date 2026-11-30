@@ -72,6 +72,13 @@ describe('dueAlerts', () => {
     expect(dueAlerts(snapshot(null, 'suspended'), quiet, NOW)[0].key).toBe('suspended:none')
   })
 
+  it('tells a new account on a paid plan it is waiting for payment, not suspended', () => {
+    const quiet = { ...USAGE, ai_replies: 0, users: 0 }
+    const [alert] = dueAlerts({ ...snapshot(null, 'suspended'), pendingPayment: true }, quiet, NOW)
+    expect(alert.key).toBe('pending_payment')
+    expect(alert.adminTitle).toContain('pendiente de pago')
+  })
+
   it('sends nothing without a plan', () => {
     expect(dueAlerts({ ...snapshot(null), plan: null }, USAGE, NOW)).toEqual([])
   })

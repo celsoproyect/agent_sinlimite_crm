@@ -19,6 +19,7 @@ export interface AccountPlanInfo {
   days_left: number | null;
   suspends_at: string | null;
   expires_at: string | null;
+  pending_payment?: boolean;
   limits: Limits;
   usage: Usage | null;
   extras: {

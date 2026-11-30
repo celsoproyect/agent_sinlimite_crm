@@ -66,11 +66,14 @@ export function PublicSignupForm({
   trialDays,
   plans,
   initialPlanId,
+  trialPlanId,
 }: {
   siteKey: string | null;
   trialDays: number;
   plans: SignupPlan[];
   initialPlanId: string | null;
+  /** The only plan with free trial days ("Prueba gratis"). */
+  trialPlanId: string | null;
 }) {
   const t = useTranslations("PublicSignup");
   const tType = useTranslations("BusinessTypes");
@@ -81,6 +84,7 @@ export function PublicSignupForm({
   const [businessName, setBusinessName] = useState("");
   const [businessType, setBusinessType] = useState<BusinessType>("general");
   const [planId, setPlanId] = useState<string>(initialPlanId ?? "");
+  const isTrial = !planId || planId === trialPlanId;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -182,7 +186,7 @@ export function PublicSignupForm({
           </div>
           <CardTitle className="text-xl text-foreground">{t("title")}</CardTitle>
           <CardDescription className="text-muted-foreground">
-            {t("description", { days: trialDays })}
+            {isTrial ? t("description", { days: trialDays }) : t("descriptionPaid")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -221,7 +225,9 @@ export function PublicSignupForm({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">{t("planNote")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {isTrial ? t("planNote", { days: trialDays }) : t("planNotePaid")}
+                </p>
               </div>
             )}
 

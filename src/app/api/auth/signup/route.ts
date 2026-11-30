@@ -8,8 +8,12 @@
 //   POST  { full_name, business_name, business_type, email, password,
 //           plan_id?, captcha_token, accept_terms, website (honeypot) }
 //         plan_id = the plan picked on the website ("Contratar plan",
-//         /signup?plan=…); any active plan, else the default one. Until
-//         the payment gateway exists, the account starts on it as a trial.
+//         /signup?plan=…); any active plan, else the default one. Only
+//         the default plan (Super admin → Registro) comes with the free
+//         trial days ("Prueba gratis"). Any other plan starts pending
+//         payment: plan set, `plan_status = 'suspended'`, no expiry, so
+//         the account waits on the blocking screen until the super admin
+//         activates it (Cuentas y consumo → Plan) or the gateway exists.
 //
 // Abuse protection, in order: per-IP and per-email rate limits, a
 // honeypot field, the Turnstile captcha (verified here when its keys are
@@ -69,8 +73,12 @@ export async function GET(request: Request) {
   })
 }
 
-/** Tell the super admins a trial account was created. Best-effort. */
-async function notifySuperAdmins(businessName: string, email: string, days: number) {
+/** Tell the super admins a new account signed up. Best-effort. */
+async function notifySuperAdmins(
+  businessName: string,
+  email: string,
+  signup: { trialDays: number } | { pendingPlan: string },
+) {
   try {
     const admin = supabaseAdmin()
     const supers = await superAdminRecipients(admin)
@@ -80,8 +88,14 @@ async function notifySuperAdmins(businessName: string, email: string, days: numb
         account_id: s.account_id,
         user_id: s.user_id,
         type: 'plan_alert',
-        title: `Nueva cuenta de prueba: ${businessName}`,
-        body: `${email} se registró con ${days} días de prueba. Confirma su correo antes de entrar.`,
+        title:
+          'pendingPlan' in signup
+            ? `Nueva cuenta pendiente de pago: ${businessName}`
+            : `Nueva cuenta de prueba: ${businessName}`,
+        body:
+          'pendingPlan' in signup
+            ? `${email} contrató el plan ${signup.pendingPlan}. Cobra y actívalo en Super admin → Cuentas y consumo → Plan.`
+            : `${email} se registró con ${signup.trialDays} días de prueba. Confirma su correo antes de entrar.`,
       })),
     )
     if (error) console.error('[signup] super admin notification failed:', error.message)
@@ -128,6 +142,8 @@ export async function POST(request: Request) {
 
   const chosen = 'plan_id' in body ? pickSignupPlan(await loadSignupPlans(admin), body.plan_id) : null
   const planId = chosen?.id ?? settings.planId
+  // The free days belong to the default plan only.
+  const trial = planId === settings.planId
 
   const supabase = await createClient()
   const base = publicBaseUrl(request)
@@ -170,15 +186,16 @@ export async function POST(request: Request) {
       accountName: businessName,
       businessType,
       planId,
-      status: 'trial',
-      expiresAt: trialExpiry(settings.trialDays),
+      status: trial ? 'trial' : 'suspended',
+      expiresAt: trial ? trialExpiry(settings.trialDays) : null,
     })
     if (!result.ok) {
       // The user was removed; drop the session a no-confirm project set.
       await supabase.auth.signOut().catch(() => undefined)
       return fail('signup_failed', 500)
     }
-    after(() => notifySuperAdmins(businessName, email, settings.trialDays))
+    const signup = trial ? { trialDays: settings.trialDays } : { pendingPlan: chosen?.name ?? '' }
+    after(() => notifySuperAdmins(businessName, email, signup))
   }
 
   // With "Confirm email" off in Supabase the user is signed in already.

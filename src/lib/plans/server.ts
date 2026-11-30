@@ -52,6 +52,13 @@ export interface PlanSnapshot {
   extras: AccountExtra[]
   limits: Limits
   state: PlanStateInfo
+  /**
+   * Signed up on a plan without free days and waiting for its first
+   * payment: suspended, no expiry, start wizard never finished (it can't
+   * be while suspended). A suspension by hand of a running account has
+   * onboarding_completed_at set, so it stays a plain suspension.
+   */
+  pendingPayment?: boolean
   /** False until migration 074 runs. */
   migrated: boolean
 }
@@ -117,6 +124,17 @@ export async function loadPlanSnapshot(
   const aiMonthlyLimit =
     typeof account?.ai_monthly_limit === 'number' ? (account.ai_monthly_limit as number) : null
 
+  let pendingPayment = false
+  if (migrated && plan && status === 'suspended' && !expiresAt) {
+    const { data, error } = await db
+      .from('accounts')
+      .select('onboarding_completed_at')
+      .eq('id', accountId)
+      .maybeSingle()
+    // Before 088 there is no marker: never pending.
+    pendingPayment = !error && !!data && !(data as { onboarding_completed_at: string | null }).onboarding_completed_at
+  }
+
   const value: PlanSnapshot = {
     accountId,
     accountName: (account?.name as string | undefined) ?? '',
@@ -127,6 +145,7 @@ export async function loadPlanSnapshot(
     extras,
     limits: effectiveLimits(plan, extras, aiMonthlyLimit),
     state: planState({ hasPlan: !!plan, status, expiresAt }),
+    pendingPayment,
     migrated,
   }
   cache.set(accountId, { at: Date.now(), value })
