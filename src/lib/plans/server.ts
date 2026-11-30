@@ -14,6 +14,7 @@ import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { businessMonthStart, countAiRunsThisMonth } from '@/lib/ai/platform'
 import { supportVisitorIds } from '@/lib/support/sessions'
 import type { EnabledModules } from '@/lib/modules'
+import { isBusinessType, type BusinessType } from '@/lib/accounts/business-types'
 
 import { effectiveLimits, planModules, planState, remaining, type PlanStateInfo } from './limits'
 import type {
@@ -265,8 +266,27 @@ export function planLimitResponse(resource: PlanResource, check: PlanCheck) {
   )
 }
 
+/** The account's business type (migration 088), or null. */
+export async function loadBusinessType(
+  db: SupabaseClient,
+  accountId: string,
+): Promise<BusinessType | null> {
+  const { data, error } = await db
+    .from('accounts')
+    .select('business_type')
+    .eq('id', accountId)
+    .maybeSingle()
+  if (error) {
+    if (!isMissingSchema(error.code)) console.error('[plans] business type load failed:', error.message)
+    return null
+  }
+  const value = (data as { business_type?: unknown } | null)?.business_type
+  return isBusinessType(value) ? value : null
+}
+
 /**
- * Write the plan's modules (plus module extras) to
+ * Write the plan's modules (plus the business type's and the module
+ * extras) to
  * `accounts.enabled_modules`, so every existing module gate follows the
  * plan. Accounts with no plan keep their hand-set switches.
  */
@@ -274,7 +294,12 @@ export async function syncAccountModules(db: SupabaseClient, accountId: string):
   clearPlanCache(accountId)
   const snapshot = await loadPlanSnapshot(accountId, { fresh: true, db })
   if (!snapshot.plan) return
-  const modules = planModules(snapshot.plan.modules, snapshot.extras)
+  const modules = planModules(
+    snapshot.plan.modules,
+    snapshot.extras,
+    new Date(),
+    await loadBusinessType(db, accountId),
+  )
   const { error } = await db.from('accounts').update({ enabled_modules: modules }).eq('id', accountId)
   if (error) console.error('[plans] module sync failed:', error.message)
 }

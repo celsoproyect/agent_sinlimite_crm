@@ -134,11 +134,20 @@ async function configureAccount(accountId, ownerId) {
   if (readErr || !account) fail(`Reading the account failed: ${readErr?.message ?? 'not found'}`)
   if (account.owner_user_id !== ownerId) fail('The reviewer is not the owner of that account; refusing to touch it.')
 
-  const { data, error } = await db
-    .from('accounts')
-    .update({ name: BUSINESS_NAME, enabled_modules: { ...(account.enabled_modules ?? {}), ...MODULES } })
-    .eq('id', accountId)
-    .select('id')
+  // Since migration 088 a new account starts suspended until it gets a
+  // plan; the reviewer's account runs active with no plan (no limits) and
+  // skips the onboarding wizard.
+  const update = {
+    name: BUSINESS_NAME,
+    enabled_modules: { ...(account.enabled_modules ?? {}), ...MODULES },
+    plan_status: 'active',
+    onboarding_completed_at: new Date().toISOString(),
+  }
+  let { data, error } = await db.from('accounts').update(update).eq('id', accountId).select('id')
+  if (error?.code === '42703' || error?.code === 'PGRST204') {
+    delete update.onboarding_completed_at
+    ;({ data, error } = await db.from('accounts').update(update).eq('id', accountId).select('id'))
+  }
   if (error || !data?.length) fail(`Updating the account failed: ${error?.message ?? '0 rows'}`)
   console.log(`• Account "${BUSINESS_NAME}" ready (${accountId}).`)
 }

@@ -13,6 +13,7 @@ import {
   Gauge,
   LifeBuoy,
   CreditCard,
+  UserPlus,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -26,8 +27,9 @@ import { PlatformAiPanel } from '@/components/super-admin/platform-ai-panel';
 import { AccountsAiPanel } from '@/components/super-admin/accounts-ai-panel';
 import { SupportSessionsPanel } from '@/components/super-admin/support-sessions-panel';
 import { PlansPanel } from '@/components/super-admin/plans-panel';
+import { SignupSettingsPanel } from '@/components/super-admin/signup-settings-panel';
 
-type TabId = 'branding' | 'account' | 'ai' | 'accounts' | 'plans' | 'support' | 'users' | 'modules';
+type TabId = 'branding' | 'account' | 'ai' | 'accounts' | 'plans' | 'signup' | 'support' | 'users' | 'modules';
 
 function isTabId(value: string | null): value is TabId {
   return (
@@ -36,6 +38,7 @@ function isTabId(value: string | null): value is TabId {
     value === 'ai' ||
     value === 'accounts' ||
     value === 'plans' ||
+    value === 'signup' ||
     value === 'support' ||
     value === 'users' ||
     value === 'modules'
@@ -117,6 +120,9 @@ function SuperAdminPageInner() {
           <TabsTrigger value="plans">
             <CreditCard className="mr-1.5 h-4 w-4" /> {t('tabPlans')}
           </TabsTrigger>
+          <TabsTrigger value="signup">
+            <UserPlus className="mr-1.5 h-4 w-4" /> {t('tabSignup')}
+          </TabsTrigger>
           <TabsTrigger value="support">
             <LifeBuoy className="mr-1.5 h-4 w-4" /> {t('tabSupport')}
           </TabsTrigger>
@@ -142,6 +148,9 @@ function SuperAdminPageInner() {
         </TabsContent>
         <TabsContent value="plans" className="mt-4">
           <PlansPanel />
+        </TabsContent>
+        <TabsContent value="signup" className="mt-4">
+          <SignupSettingsPanel />
         </TabsContent>
         <TabsContent value="support" className="mt-4">
           <SupportSessionsPanel />

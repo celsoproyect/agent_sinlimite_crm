@@ -2,6 +2,7 @@
 
 import { MODULE_KEYS, isModuleEnabled, type EnabledModules } from '@/lib/modules'
 import { businessDate, businessLocalToInstant, businessToday } from '@/lib/business-timezone'
+import { businessTypeModules, type BusinessType } from '@/lib/accounts/business-types'
 
 import {
   EXPIRING_DAYS,
@@ -54,18 +55,22 @@ export function effectiveLimits(
 }
 
 /**
- * The module switches an account gets from its plan plus its module
- * extras: every module key, explicitly on or off, ready to be written to
- * `accounts.enabled_modules`. A key the plan doesn't mention keeps the
- * module's default (on, except the default-off ones).
+ * The module switches an account gets from its plan, its business type
+ * (migration 088: its own vertical modules on, the other verticals off)
+ * and its module extras, in that order: every module key, explicitly on
+ * or off, ready to be written to `accounts.enabled_modules`. A key the
+ * plan doesn't mention keeps the module's default (on, except the
+ * default-off ones).
  */
 export function planModules(
   planModulesMap: EnabledModules,
   extras: AccountExtra[],
   now: Date = new Date(),
+  businessType: BusinessType | null = null,
 ): EnabledModules {
   const out: EnabledModules = {}
   for (const key of MODULE_KEYS) out[key] = isModuleEnabled(planModulesMap, key)
+  Object.assign(out, businessTypeModules(businessType))
   for (const e of activeExtras(extras, now)) {
     if (e.resource === 'module' && e.module_key) out[e.module_key] = true
   }

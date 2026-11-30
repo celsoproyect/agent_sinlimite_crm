@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -18,7 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { UsersRound } from "lucide-react";
+import { CheckCircle, UsersRound } from "lucide-react";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless it sits under a Suspense boundary. We split the form into
@@ -39,6 +39,9 @@ function LoginPageInner() {
   // account. After a successful sign-in we send them to the join
   // page to accept rather than to /dashboard.
   const inviteToken = searchParams.get("invite");
+  // Set by /auth/callback when a signup confirmation link was opened in
+  // another browser: the email is confirmed, the person signs in here.
+  const confirmed = searchParams.get("confirmed") === "1";
   const t = useTranslations("LoginPage");
   const tErr = useTranslations("AuthErrors");
   const { companyName, logoUrl, logoLightUrl } = useBranding();
@@ -48,6 +51,21 @@ function LoginPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const supabase = createClient();
+  // Public trial signup open? (Super admin → Registro, migration 088)
+  const [signupOpen, setSignupOpen] = useState(false);
+  useEffect(() => {
+    if (inviteToken) return;
+    let cancelled = false;
+    fetch("/api/auth/signup", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { open?: boolean } | null) => {
+        if (!cancelled) setSignupOpen(body?.open === true);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteToken]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,6 +126,12 @@ function LoginPageInner() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
+            {confirmed && !error && (
+              <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-foreground">
+                <CheckCircle className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>{t("emailConfirmed")}</span>
+              </div>
+            )}
             {error && (
               <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
                 {error}
@@ -173,6 +197,14 @@ function LoginPageInner() {
                 className="text-primary hover:text-primary/80"
               >
                 {t('createAccount')}
+              </Link>
+            </p>
+          )}
+          {!inviteToken && signupOpen && (
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              {t('noAccount')}{" "}
+              <Link href="/signup" className="text-primary hover:text-primary/80">
+                {t('startTrial')}
               </Link>
             </p>
           )}

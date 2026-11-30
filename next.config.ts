@@ -53,7 +53,8 @@ const SECURITY_HEADERS = [
       // Nonce-based CSP is a later project.
       // connect.facebook.net: the Facebook JS SDK that opens WhatsApp
       // Embedded Signup in Canales → WhatsApp.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net",
+      // challenges.cloudflare.com: the Turnstile captcha on /signup.
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net https://challenges.cloudflare.com",
       // Tailwind + inline style attributes on lots of components.
       "style-src 'self' 'unsafe-inline'",
       // Supabase public-bucket avatars, contact avatars (arbitrary
@@ -66,9 +67,9 @@ const SECURITY_HEADERS = [
       "font-src 'self' data:",
       // Supabase REST + realtime (WSS). All Meta API calls happen
       // server-side, so graph.facebook.com does not belong here.
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com",
       // Embedded Signup's popup talks back through facebook.com frames.
-      "frame-src 'self' https://www.facebook.com https://*.facebook.com",
+      "frame-src 'self' https://www.facebook.com https://*.facebook.com https://challenges.cloudflare.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

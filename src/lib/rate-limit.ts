@@ -194,6 +194,16 @@ export const RATE_LIMITS = {
    *  Telegram retry loop or a compromised bot token from burning
    *  through the account's BYO provider key. */
   telegramAdminChat: { limit: 20, windowMs: 60_000 },
+  /** Public trial signup (migration 088), per IP. Each success creates
+   *  a login and an account and sends a confirmation email, so it is
+   *  tight: 5 per hour from one address is plenty for a family or an
+   *  office behind one NAT, and the captcha stops scripted floods. */
+  publicSignup: { limit: 5, windowMs: 60 * 60_000 },
+  /** Same, per email address: stops one address being hammered with
+   *  confirmation emails from many IPs. */
+  publicSignupEmail: { limit: 3, windowMs: 60 * 60_000 },
+  /** "Is signup open?" probe from the signup/login pages, per IP. */
+  signupStatus: { limit: 60, windowMs: 60_000 },
 } as const;
 
 /** Test-only helper. Clears the in-memory state so unit tests don't

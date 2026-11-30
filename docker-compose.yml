@@ -51,6 +51,9 @@ services:
       META_FB_LOGIN_CONFIG_ID: ${META_FB_LOGIN_CONFIG_ID:-}
       META_GRAPH_VERSION: ${META_GRAPH_VERSION:-}
       WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-}
+      # Public trial signup captcha (Cloudflare Turnstile). See .env.example.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # WhatsApp Tech Provider (Embedded Signup, app transition, direct
       # system-user token for the own number). See .env.example.
       META_WA_ES_CONFIG_ID: ${META_WA_ES_CONFIG_ID:-}

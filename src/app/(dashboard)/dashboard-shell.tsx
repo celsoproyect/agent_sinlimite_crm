@@ -11,6 +11,7 @@ import { SupportModeBar } from "@/components/layout/support-mode-bar";
 import { PlanStatusBanner } from "@/components/plans/plan-status-banner";
 import { PlanGate } from "@/components/plans/plan-gate";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
+import { OnboardingRedirect } from "@/components/onboarding/onboarding-redirect";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
@@ -50,6 +51,8 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       {/* Reports this tab's online/away presence once we know a user is
           signed in. Headless — renders nothing. */}
       <PresenceHeartbeat />
+      {/* New customer: /dashboard sends owners/admins to the start wizard. */}
+      <OnboardingRedirect />
       <Sidebar open={sidebarOpen} onClose={closeSidebar} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Super admin inside a client's account: say so on every page. */}

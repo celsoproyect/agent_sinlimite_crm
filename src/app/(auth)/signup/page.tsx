@@ -17,7 +17,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Loader2, MailX, MessageSquare, CheckCircle, UsersRound } from "lucide-react";
+import { Loader2, MailX, MessageSquare, UsersRound } from "lucide-react";
+import { PublicSignupForm } from "./public-signup-form";
+import { pickSignupPlan, type SignupPlan } from "@/lib/accounts/signup-plans";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless wrapped in Suspense — same pattern as /login.
@@ -38,8 +40,11 @@ interface PeekFail {
   reason: "not_found" | "used" | "expired" | "server_error";
 }
 
-// Self-service signup is closed — accounts are only created by an
-// existing admin's invite (see /join/<token>). This gate re-validates
+// Without an invite, the page asks /api/auth/signup whether the public
+// trial signup is open (Super admin → Registro, migration 088) and shows
+// that form (PublicSignupForm, which signs up on the server behind a
+// captcha). Otherwise signup is closed — accounts are only created by an
+// existing admin's invite (see /join/<token>) or by the super admin. This gate re-validates
 // the same `invite` token server-side via the public peek endpoint
 // (also used by /join) before rendering the form, rather than just
 // hiding the link on /login — the signUp() call below has no auth of
@@ -49,7 +54,14 @@ type Gate =
   | { status: "loading" }
   | { status: "no_invite" }
   | { status: "invalid"; reason: PeekFail["reason"] }
-  | { status: "ok"; accountName: string };
+  | { status: "ok"; accountName: string }
+  | {
+      status: "public";
+      siteKey: string | null;
+      trialDays: number;
+      plans: SignupPlan[];
+      planId: string | null;
+    };
 
 // Message keys (AuthPages namespace) for each closed-gate state.
 const GATE_COPY: Record<"no_invite" | PeekFail["reason"], { title: string; body: string }> = {
@@ -68,18 +80,49 @@ function SignupPageInner() {
   // points back at /join/<token> so the user lands on the redeem
   // step after verifying instead of being dropped on /dashboard.
   const inviteToken = searchParams.get("invite");
+  // The website's "Contratar plan" buttons send ?plan=<name or id>.
+  const wantedPlan = searchParams.get("plan");
   const t = useTranslations("AuthPages");
   const locale = useLocale();
   const tErr = useTranslations("AuthErrors");
 
-  const [gate, setGate] = useState<Gate>(
-    inviteToken ? { status: "loading" } : { status: "no_invite" },
-  );
+  const [gate, setGate] = useState<Gate>({ status: "loading" });
 
   useEffect(() => {
-    // No token → the initial state already resolved to "no_invite"
-    // (see useState above); nothing to fetch.
-    if (!inviteToken) return;
+    // No token → is the public trial signup open?
+    if (!inviteToken) {
+      let cancelled = false;
+      (async () => {
+        try {
+          const res = await fetch("/api/auth/signup", { cache: "no-store" });
+          const body = (await res.json()) as {
+            open?: boolean;
+            site_key?: string | null;
+            trial_days?: number;
+            plans?: SignupPlan[];
+            default_plan_id?: string | null;
+          };
+          if (cancelled) return;
+          const plans = body.plans ?? [];
+          setGate(
+            body.open
+              ? {
+                  status: "public",
+                  siteKey: body.site_key || null,
+                  trialDays: body.trial_days ?? 14,
+                  plans,
+                  planId: pickSignupPlan(plans, wantedPlan)?.id ?? body.default_plan_id ?? plans[0]?.id ?? null,
+                }
+              : { status: "no_invite" },
+          );
+        } catch {
+          if (!cancelled) setGate({ status: "no_invite" });
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -111,7 +154,6 @@ function SignupPageInner() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
   const supabase = createClient();
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -165,23 +207,9 @@ function SignupPageInner() {
       return;
     }
 
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-        },
-      },
-    });
-
-    if (error) {
-      setError(authErrorMessage(error, tErr));
-      setLoading(false);
-      return;
-    }
-
-    setSuccess(true);
+    // Without an invite this form never renders (the public signup is
+    // PublicSignupForm, server-side behind a captcha).
+    setError(tErr("generic"));
     setLoading(false);
   };
 
@@ -195,6 +223,17 @@ function SignupPageInner() {
           </CardContent>
         </Card>
       </div>
+    );
+  }
+
+  if (gate.status === "public") {
+    return (
+      <PublicSignupForm
+        siteKey={gate.siteKey}
+        trialDays={gate.trialDays}
+        plans={gate.plans}
+        initialPlanId={gate.planId}
+      />
     );
   }
 
@@ -215,42 +254,6 @@ function SignupPageInner() {
           </CardHeader>
           <CardContent>
             <Link href="/login">
-              <Button
-                variant="outline"
-                className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                {t("backToSignIn")}
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  if (success) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-background px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <Card className="w-full max-w-sm border-border bg-card">
-          <CardHeader className="items-center justify-items-center text-center">
-            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-              <CheckCircle className="h-6 w-6 text-primary" />
-            </div>
-            <CardTitle className="text-xl text-foreground">
-              {t("checkEmail")}
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              {t("signupSent", { email })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href={
-                inviteToken
-                  ? `/login?invite=${encodeURIComponent(inviteToken)}`
-                  : "/login"
-              }
-            >
               <Button
                 variant="outline"
                 className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"

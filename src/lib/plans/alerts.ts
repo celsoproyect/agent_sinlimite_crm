@@ -111,7 +111,7 @@ export function dueAlerts(
 }
 
 /** Super admins, each with the account they should see the alert in. */
-async function superAdminRecipients(
+export async function superAdminRecipients(
   admin: SupabaseClient,
 ): Promise<{ user_id: string; account_id: string }[]> {
   const { data, error } = await admin

@@ -7,7 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  // Only same-site paths: "//evil.com" or "https://…" would leave the app.
+  const rawNext = searchParams.get("next") ?? "/dashboard";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
 
   if (code) {
     const supabase = await createClient();
@@ -15,6 +17,13 @@ export async function GET(request: Request) {
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`);
     }
+  }
+
+  // A signup confirmation opened in another browser or device: Supabase
+  // already confirmed the email before redirecting here, only the session
+  // can't be made without this browser's PKCE verifier. Ask them to sign in.
+  if (searchParams.get("from") === "signup") {
+    return NextResponse.redirect(`${origin}/login?confirmed=1`);
   }
 
   return NextResponse.redirect(

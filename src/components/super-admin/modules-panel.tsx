@@ -40,6 +40,7 @@ import {
   TrendingUp,
   QrCode,
   Zap,
+  Rocket,
   type LucideIcon,
 } from "lucide-react";
 
@@ -86,6 +87,7 @@ export const MODULE_META: Record<ModuleKey, { icon: LucideIcon; labelKey: string
   messenger: { icon: MessagesSquare, labelKey: "messengerModule" },
   facebook_comments: { icon: MessageCircle, labelKey: "facebookCommentsModule" },
   whatsapp_embedded_signup: { icon: MessageCircle, labelKey: "whatsappEmbeddedSignupModule" },
+  onboarding: { icon: Rocket, labelKey: "onboardingModule" },
   widget_booking: { icon: Globe, labelKey: "widgetBookingModule" },
   google_calendar: { icon: CalendarCheck2, labelKey: "googleCalendarModule" },
   web_push: { icon: BellRing, labelKey: "webPushModule" },

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
-import { Bot, CreditCard, LogIn, Loader2, Pencil } from 'lucide-react';
+import { Bot, CreditCard, LogIn, Loader2, Pencil, UserPlus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +21,7 @@ import {
 import { SettingsPanelHead } from '@/components/settings/settings-panel-head';
 import { SettingsChip } from '@/components/settings/settings-chip';
 import { AccountPlanDialog, PLAN_STATE_VARIANT } from './account-plan-dialog';
+import { CreateAccountDialog } from './create-account-dialog';
 import type { PlanState } from '@/lib/plans/types';
 import {
   AgentBehaviourForm,
@@ -72,6 +73,7 @@ export function AccountsAiPanel() {
   const [planFor, setPlanFor] = useState<AccountAiRow | null>(null);
   const [plansAvailable, setPlansAvailable] = useState(true);
   const [entering, setEntering] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const { accountId: currentAccountId } = useAuth();
 
   const enter = async (row: AccountAiRow) => {
@@ -109,7 +111,16 @@ export function AccountsAiPanel() {
 
   return (
     <div>
-      <SettingsPanelHead title={t('title')} description={t('description')} />
+      <SettingsPanelHead
+        title={t('title')}
+        description={t('description')}
+        action={
+          <Button onClick={() => setCreating(true)}>
+            <UserPlus className="size-4" />
+            {t('createAccount')}
+          </Button>
+        }
+      />
 
       {!platformConfigured && (
         <p className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
@@ -226,6 +237,8 @@ export function AccountsAiPanel() {
       )}
       <p className="mt-2 text-xs text-muted-foreground">{t('usageNote')}</p>
       <p className="mt-1 text-xs text-muted-foreground">{t('supportNote')}</p>
+
+      <CreateAccountDialog open={creating} onOpenChange={setCreating} onCreated={() => void load()} />
 
       <AccountPlanDialog
         account={planFor}

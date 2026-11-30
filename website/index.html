@@ -955,7 +955,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         </div>
         <div class="price"><b data-base="49">$49</b><span>USD / mes</span></div>
         <p class="billed" data-billed></p>
-        <a class="btn btn-ghost" href="https://wa.me/18298059191?text=Hola%2C%20quiero%20probar%20la%20demo%20de%20Agentes%20Sin%20L%C3%ADmite" target="_blank" rel="noopener">Probar gratis</a>
+        <a class="btn btn-ghost" href="https://app.crm.agentesinlimite.com/signup?plan=inicial" data-signup="inicial">Contratar plan</a>
         <span class="group">Incluye</span>
         <ul class="checks">
           <li><b>1,500</b> respuestas de IA al mes</li>
@@ -982,7 +982,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         </div>
         <div class="price"><b data-base="99">$99</b><span>USD / mes</span></div>
         <p class="billed" data-billed></p>
-        <a class="btn btn-primary" href="https://wa.me/18298059191?text=Hola%2C%20quiero%20probar%20la%20demo%20de%20Agentes%20Sin%20L%C3%ADmite" target="_blank" rel="noopener">Probar gratis</a>
+        <a class="btn btn-primary" href="https://app.crm.agentesinlimite.com/signup?plan=profesional" data-signup="profesional">Contratar plan</a>
         <span class="group">Todo lo de Inicial, más</span>
         <ul class="checks">
           <li><b>4,000</b> respuestas de IA al mes</li>
@@ -1006,7 +1006,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         </div>
         <div class="price"><b data-base="199">$199</b><span>USD / mes</span></div>
         <p class="billed" data-billed></p>
-        <a class="btn btn-ghost" href="#demo">Hablar con ventas</a>
+        <a class="btn btn-ghost" href="https://app.crm.agentesinlimite.com/signup?plan=negocio" data-signup="negocio">Contratar plan</a>
         <span class="group">Todo lo de Profesional, más</span>
         <ul class="checks">
           <li><b>10,000</b> respuestas de IA al mes</li>
@@ -1327,6 +1327,10 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     });
     document.querySelectorAll('[data-addon]').forEach(function (el) {
       el.textContent = '+$' + Math.round(+el.getAttribute('data-addon') * (1 - off));
+    });
+    // "Contratar plan" opens the app's signup with the plan and period.
+    document.querySelectorAll('[data-signup]').forEach(function (a) {
+      a.href = 'https://app.crm.agentesinlimite.com/signup?plan=' + a.getAttribute('data-signup') + '&period=' + months;
     });
   }
   periodBtns.forEach(function (b) { b.addEventListener('click', function () { applyPeriod(b); }); });

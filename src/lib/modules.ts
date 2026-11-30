@@ -65,6 +65,9 @@
 //   WhatsApp gets "Conectar WhatsApp" (Meta Embedded Signup v4, new number
 //   or Coexistence with the WhatsApp Business app). The manual connection
 //   in Configuración → WhatsApp keeps working either way.
+// `onboarding` (migration 088, on by default): a new account's owner/admin
+//   is sent from /dashboard to /onboarding (business name and type,
+//   WhatsApp, first agent prompt, hours, team) until they finish or skip.
 // ============================================================
 
 export const MODULE_KEYS = [
@@ -90,6 +93,7 @@ export const MODULE_KEYS = [
   "messenger",
   "facebook_comments",
   "whatsapp_embedded_signup",
+  "onboarding",
   "widget_booking",
   "google_calendar",
   "web_push",
