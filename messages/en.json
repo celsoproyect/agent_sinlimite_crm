@@ -3468,7 +3468,11 @@
       "features": "What it includes (one line per item)",
       "featuresPlaceholder": "AI agent that answers and sells\nCatalog with photos and prices",
       "featuresHint": "The amounts (AI replies, users, contacts and documents) are added from the limits. Leave it empty and the website builds the list from the plan's modules.",
-      "websiteNotSaved": "Plan saved, but without the website fields: migration 089 has not been applied."
+      "websiteNotSaved": "Plan saved, but without the website fields: migration 089 has not been applied.",
+      "sectorIncluded": "Sector modules included",
+      "sectorIncludedHint": "How many sector modules (Professionals, Restaurant, Events, Real estate) the plan includes for free. The one matching the account's business type is switched on; any other is billed as an add-on. 0 = none.",
+      "sectorIncludedCount": "{count, plural, one {# sector module included} other {# sector modules included}}",
+      "addonsMigrationPending": "Migration 090 must be applied in Supabase to save this field."
     },
     "accountPlan": {
       "title": "{name}'s plan",
@@ -3510,7 +3514,18 @@
       "extraNote": "Note (optional)",
       "extraNotePlaceholder": "E.g. paid for a 500-reply pack",
       "addExtraButton": "Add",
-      "extraAdded": "Extra added."
+      "extraAdded": "Extra added.",
+      "billingTitle": "What this client pays",
+      "billingPlan": "{name} plan",
+      "billingTotal": "Total",
+      "billingHint": "Plan + active add-ons and priced extras. This is what they will be charged (also through the payment gateway).",
+      "extraAddon": "{name} module",
+      "extraFree": "free",
+      "extraAddonOption": "An add-on module (priced)",
+      "extraAddonLabel": "Add-on",
+      "extraPrice": "Price per month ({currency})",
+      "extraPricePlaceholder": "Free",
+      "extraPriceHint": "Adds to what they pay each month while the extra lasts. Blank = a gift, not billed."
     },
     "tabSignup": "Signup",
     "createAccount": {
@@ -3518,7 +3533,7 @@
       "description": "Creates the account, the owner user and their plan in one go. Then you get the login link and credentials to send them.",
       "businessName": "Business name",
       "businessType": "Business type",
-      "businessTypeHint": "Turns on the type's modules (clinic, restaurant, events, real estate) on top of the plan's.",
+      "businessTypeHint": "Adapts the start wizard and texts to the business type. The sector module (clinic, restaurant, events, real estate) is only switched on when the plan includes it (Business) or you add that add-on.",
       "ownerName": "Owner name",
       "email": "Owner email",
       "password": "Temporary password",
@@ -3584,6 +3599,50 @@
       "callbackUrl": "Return URL (Redirect URL)",
       "copy": "Copy",
       "recommended": "Recommended"
+    },
+    "addons": {
+      "title": "Add-on modules",
+      "description": "What is sold on top of any plan (e.g. Restaurant +$29/month). Give one to a client in Accounts & usage → Plan → Add extra, and its price adds to what they pay each month.",
+      "newAddon": "New add-on",
+      "migrationPending": "Migration 090 must be applied in Supabase. Until then there is no add-on catalog and no per-account prices.",
+      "loading": "Loading add-ons…",
+      "loadFailed": "Could not load the add-ons.",
+      "empty": "No add-ons yet.",
+      "pricePerMonth": "{price} / month",
+      "sectorChip": "Sector",
+      "inactive": "Inactive",
+      "hiddenOnWebsite": "Hidden on website",
+      "accountsCount": "{count, plural, =0 {No account has it} one {# account has it} other {# accounts have it}}",
+      "edit": "Edit",
+      "newTitle": "New add-on",
+      "editTitle": "Edit add-on",
+      "dialogDesc": "The modules it switches on and its monthly price. A module change applies right away to the accounts that have it; a price change only to the ones that get it from now on.",
+      "name": "Name",
+      "namePlaceholder": "e.g. Restaurant",
+      "descriptionLabel": "Description",
+      "descriptionHint": "Shown on the website and in the client's My plan.",
+      "price": "Price per month",
+      "priceHint": "Suggested price; you can change it when giving it to a client.",
+      "currency": "Currency",
+      "sortOrder": "Order",
+      "modulesTitle": "Modules it switches on",
+      "modulesHint": "Giving it to an account switches these modules on, even when its plan doesn't include them.",
+      "isSector": "Sector module",
+      "isSectorHint": "\"Sector\" = a business type's module (clinic, restaurant, events, real estate). Plans with sector modules included switch on the one for the account's business type for free.",
+      "active": "Active",
+      "showOnWebsite": "Show on website",
+      "nameRequired": "Give it a name.",
+      "modulesRequired": "Pick at least one module.",
+      "saved": "Add-on saved.",
+      "saveFailed": "Could not save.",
+      "delete": "Delete",
+      "deleteConfirm": "Delete this add-on?",
+      "deleteYes": "Yes, delete",
+      "deleted": "Add-on deleted.",
+      "deleteFailed": "Could not delete.",
+      "inUse": "{count, plural, one {One account has it} other {# accounts have it}}: remove it from them first, or deactivate it so nobody else gets it.",
+      "cancel": "Cancel",
+      "save": "Save"
     }
   },
   "Reports": {
@@ -4241,7 +4300,15 @@
       "title": "Your account is ready",
       "body": "The {plan} plan is waiting for its payment. We will contact you shortly, or message us on WhatsApp to activate it now.",
       "cta": "Activate on WhatsApp"
-    }
+    },
+    "billingTitle": "Your monthly payment",
+    "billingPlan": "{name} plan",
+    "billingAddon": "{name} module",
+    "billingExtra": "Extra",
+    "billingTotal": "Total",
+    "addonsTitle": "Add-on modules",
+    "addonsHint": "Add them to your plan when you need them; they add to your monthly payment.",
+    "addonRequest": "Request"
   },
   "Assignment": {
     "title": "Automatic chat assignment",
@@ -4921,7 +4988,9 @@
       "set": "Set hours",
       "edit": "Edit hours",
       "saved": "Hours saved.",
-      "openModule": "Open"
+      "openModule": "Open",
+      "bodySectorAddon": "Your plan doesn't include your business type's module. You can add it as an add-on from My plan; meanwhile the agent works as usual.",
+      "seeAddons": "See add-ons"
     },
     "team": {
       "title": "Your team and catalog",

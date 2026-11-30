@@ -1069,7 +1069,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
             <tr class="group-row"><th colspan="4">Control</th></tr>
             <tr data-module="ai_messages" data-yes="Completos" data-no="Básicos"><th scope="row">Reportes</th><td>Básicos</td><td class="yes">Completos</td><td class="yes">Completos</td></tr>
             <tr data-module="telegram"><th scope="row">Asistente en Telegram y resumen semanal</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr data-default="+$29"><th scope="row">Módulo de sector</th><td>+$29</td><td>+$29</td><td class="yes">1 incluido</td></tr>
+            <tr data-sector data-default="+$29"><th scope="row">Módulo de sector</th><td>+$29</td><td>+$29</td><td class="yes">1 incluido</td></tr>
             <tr><th scope="row">Configuración asistida</th><td class="no">—</td><td class="no">—</td><td class="yes">Sí</td></tr>
           </tbody>
         </table>
@@ -1334,7 +1334,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         : 'Facturado ' + sym + (monthly * months).toLocaleString('en-US') + ' cada ' + months + ' meses';
     });
     document.querySelectorAll('[data-addon]').forEach(function (el) {
-      el.textContent = '+$' + Math.round(+el.getAttribute('data-addon') * (1 - off));
+      el.textContent = '+' + (el.getAttribute('data-symbol') || '$') + Math.round(+el.getAttribute('data-addon') * (1 - off));
     });
     // "Contratar plan" opens the app's signup with the plan and period.
     document.querySelectorAll('[data-signup]').forEach(function (a) {
@@ -1345,7 +1345,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
   applyPeriod(periodBtns[0]);
 
   // Plans come live from the app (Super admin -> Planes): price, limits,
-  // the list under each card and the compare table. The hand-written
+  // the list under each card, the add-on cards and the compare table. The hand-written
   // cards above stay when the app doesn't answer or has no plans.
   var PLANS_URL = 'https://app.crm.agentesinlimite.com/api/public/plans';
   function node(tag, cls, text) {
@@ -1408,13 +1408,52 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     card.appendChild(ul);
     return card;
   }
+  function symbolOf(currency) { return !currency || currency === 'USD' ? '$' : currency + ' '; }
+  function addonPrice(a) {
+    var span = node('span');
+    span.setAttribute('data-addon', String(a.price));
+    span.setAttribute('data-symbol', symbolOf(a.currency));
+    return span;
+  }
+  // Add-on cards (Super admin -> Planes -> Modulos adicionales, migration
+  // 090). The hand-written cards stay when the app has none.
+  function renderAddons(addons) {
+    var list = document.querySelector('.addon-list');
+    if (!list || !addons.length) return;
+    while (list.firstChild) list.removeChild(list.firstChild);
+    addons.forEach(function (a) {
+      var card = node('div', 'addon');
+      var b = node('b', null, a.name + ' ');
+      b.appendChild(addonPrice(a));
+      card.appendChild(b);
+      if (a.description) card.appendChild(node('p', null, a.description));
+      list.appendChild(card);
+    });
+    var allSector = addons.every(function (a) { return a.is_sector; });
+    var title = document.querySelector('.addons h3');
+    if (title && !allSector) title.textContent = 'Módulos adicionales';
+    var intro = document.querySelector('.addons > div:first-child p');
+    if (intro && !allSector) intro.textContent = 'Funciones extra para tu negocio. Súmalas a cualquier plan cuando las necesites; se cobran cada mes junto con tu plan.';
+  }
+  // "Módulo de sector" row: "N incluido(s)" when the plan includes one,
+  // else the cheapest sector add-on. Only with the 090 data (add-ons).
+  function sectorCell(p, addons) {
+    var n = +p.sector_modules_included || 0;
+    if (n > 0) return yesCell(n === 1 ? '1 incluido' : n + ' incluidos');
+    var sector = addons.filter(function (a) { return a.is_sector; });
+    if (!sector.length) return noCell();
+    var cheapest = sector.reduce(function (m, a) { return +a.price < +m.price ? a : m; });
+    var td = node('td');
+    td.appendChild(addonPrice(cheapest));
+    return td;
+  }
   function yesCell(text) { return node('td', 'yes', text || 'Sí'); }
   function noCell(text) { return text ? node('td', null, text) : node('td', 'no', '—'); }
   // Compare table: a column per plan. Rows say where their value comes
   // from: data-limit (a limit), data-module (a module of the plan),
   // data-all (every plan). Other rows keep the hand-written cell of the
   // plan with the same name, or data-default for a new plan.
-  function renderCompare(plans) {
+  function renderCompare(plans, addons) {
     var table = document.querySelector('.compare table');
     if (!table || !table.tHead || !table.tBodies[0]) return;
     var headRow = table.tHead.rows[0];
@@ -1441,6 +1480,8 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
           td = node('td', null, v == null ? (row.getAttribute('data-unlimited') || 'Ilimitado') : fmt(v));
         } else if (row.hasAttribute('data-all')) {
           td = yesCell(row.getAttribute('data-yes'));
+        } else if (row.hasAttribute('data-sector') && addons.length) {
+          td = sectorCell(p, addons);
         } else if (mod) {
           td = (p.modules || []).indexOf(mod) >= 0 ? yesCell(row.getAttribute('data-yes')) : noCell(row.getAttribute('data-no'));
         } else {
@@ -1451,14 +1492,14 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
       });
     });
   }
-  function renderPlans(plans) {
+  function renderPlans(plans, addons) {
     var grid = document.querySelector('.plans');
     if (!grid) return;
     var cards = plans.map(planCard);
     while (grid.firstChild) grid.removeChild(grid.firstChild);
     cards.forEach(function (c) { grid.appendChild(c); });
     grid.style.setProperty('--plan-cols', String(Math.min(plans.length, 4)));
-    renderCompare(plans);
+    renderCompare(plans, addons);
     var pressed = document.querySelector('.period button[aria-pressed="true"]') || periodBtns[0];
     applyPeriod(pressed);
   }
@@ -1468,7 +1509,9 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
       .then(function (data) {
         var plans = data && data.plans;
         if (!plans || !plans.length) return;
-        try { renderPlans(plans); } catch (e) { /* keep the hand-written cards */ }
+        var addons = (data.addons && data.addons.length) ? data.addons : [];
+        try { renderAddons(addons); } catch (e) { /* keep the hand-written add-ons */ }
+        try { renderPlans(plans, addons); } catch (e) { /* keep the hand-written cards */ }
       })
       .catch(function () { /* keep the hand-written cards */ });
   }

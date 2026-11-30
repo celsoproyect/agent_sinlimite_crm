@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Loader2, MessageCircle, Sparkles } from "lucide-react";
+import { Loader2, MessageCircle, PackagePlus, Sparkles } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { SettingsPanelHead } from "@/components/settings/settings-panel-head";
@@ -22,7 +22,11 @@ const STATE_VARIANT: Record<PlanState, ChipVariant> = {
   suspended: "danger",
 };
 
-/** Configuración → Mi plan: the plan, its state, usage and extras. */
+/**
+ * Configuración → Mi plan: the plan, its state, what the account pays each
+ * month (plan + add-ons, migration 090), usage, extras and the add-ons it
+ * can still ask for.
+ */
 export function PlanPanel() {
   const t = useTranslations("Plan");
   const tSettings = useTranslations("Settings");
@@ -103,6 +107,44 @@ export function PlanPanel() {
             </div>
           </Card>
 
+          {info.billing && info.billing.lines.length > 1 ? (
+            <Card className="gap-3 p-5">
+              <h3 className="text-sm font-semibold text-foreground">{t("billingTitle")}</h3>
+              <ul className="space-y-1.5 text-sm">
+                {info.billing.lines.map((line, i) => (
+                  <li key={line.extra_id ?? `plan-${i}`} className="flex flex-wrap justify-between gap-x-3">
+                    <span className="min-w-0 text-foreground">
+                      {line.kind === "plan"
+                        ? t("billingPlan", { name: line.name ?? "" })
+                        : line.name
+                          ? t("billingAddon", { name: line.name })
+                          : t("billingExtra")}
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {t("pricePer", {
+                        price: money(line.amount, line.currency),
+                        interval: t(`interval.${line.interval}`),
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap justify-between gap-x-3 border-t border-border pt-2 text-sm font-semibold text-foreground">
+                <span>{t("billingTotal")}</span>
+                <span className="tabular-nums">
+                  {info.billing.totals
+                    .map((total) =>
+                      t("pricePer", {
+                        price: money(total.amount, total.currency),
+                        interval: t(`interval.${total.interval}`),
+                      }),
+                    )
+                    .join(" + ")}
+                </span>
+              </div>
+            </Card>
+          ) : null}
+
           {info.usage ? (
             <Card className="gap-4 p-5">
               <h3 className="text-sm font-semibold text-foreground">{t("usageTitle")}</h3>
@@ -126,7 +168,9 @@ export function PlanPanel() {
                 {info.extras.map((e) => (
                   <li key={e.id} className="flex flex-wrap justify-between gap-x-3 text-foreground">
                     <span>
-                      {e.resource === "module"
+                      {e.addon_name
+                        ? t("billingAddon", { name: e.addon_name })
+                        : e.resource === "module"
                         ? t("extraModule", {
                             name:
                               e.module_key && isModuleKey(e.module_key)
@@ -141,6 +185,42 @@ export function PlanPanel() {
                     <span className="text-muted-foreground">
                       {e.expires_at ? t("extraUntil", { date: day(e.expires_at) }) : t("extraPermanent")}
                     </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+
+          {info.available_addons && info.available_addons.length > 0 ? (
+            <Card className="gap-3 p-5">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">{t("addonsTitle")}</h3>
+                <p className="text-xs text-muted-foreground">{t("addonsHint")}</p>
+              </div>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {info.available_addons.map((a) => (
+                  <li key={a.id} className="flex flex-col gap-2 rounded-md border border-border p-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                        <PackagePlus className="size-4 text-primary" />
+                        {a.name}
+                      </span>
+                      <span className="text-sm tabular-nums text-foreground">
+                        {t("pricePer", { price: money(a.price, a.currency), interval: t("interval.month") })}
+                      </span>
+                    </div>
+                    {a.description ? (
+                      <p className="text-xs text-muted-foreground">{a.description}</p>
+                    ) : null}
+                    <a
+                      href={a.request_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                    >
+                      <MessageCircle className="size-3.5" />
+                      {t("addonRequest")}
+                    </a>
                   </li>
                 ))}
               </ul>

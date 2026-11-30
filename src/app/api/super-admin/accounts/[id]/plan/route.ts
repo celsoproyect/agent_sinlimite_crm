@@ -2,7 +2,8 @@
 // /api/super-admin/accounts/[id]/plan  (super admin only, migration 074)
 //
 //   GET   the account's plan, status, paid-up date, extras, limits and
-//         usage, plus every plan for the picker
+//         usage, plus every plan for the picker, the add-on catalog
+//         (migration 090) and what the client pays each month (`billing`)
 //   PATCH any of:
 //         plan_id      — a plan, or null for no plan (no limits)
 //         plan_status  — trial | active | suspended
@@ -20,26 +21,37 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { requireSuperAdmin, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/super-admin/admin-client'
+import { accountBilling } from '@/lib/plans/billing'
 import { extendPaidUntil } from '@/lib/plans/limits'
 import { endOfBusinessDay } from '@/lib/plans/parse'
 import {
   PLAN_COLUMNS,
+  PLAN_SECTOR_COLUMN,
   clearPlanCache,
+  loadAddons,
   loadPlanSnapshot,
   loadUsage,
   normalizePlan,
   syncAccountModules,
+  withSchemaFallback,
 } from '@/lib/plans/server'
 import { PLAN_STATUSES, TRIAL_DAYS, type PlanStatus } from '@/lib/plans/types'
 
 type Params = { params: Promise<{ id: string }> }
 
 async function payload(admin: SupabaseClient, accountId: string) {
-  const [snapshot, usage, plansRes] = await Promise.all([
+  const plansQuery = (columns: string) =>
+    admin.from('plans').select(columns).order('sort_order').order('price')
+  const [snapshot, usage, plansRes, addons] = await Promise.all([
     loadPlanSnapshot(accountId, { fresh: true, db: admin }),
     loadUsage(admin, accountId),
-    admin.from('plans').select(PLAN_COLUMNS).order('sort_order').order('price'),
+    withSchemaFallback([
+      () => plansQuery(`${PLAN_COLUMNS}, ${PLAN_SECTOR_COLUMN}`),
+      () => plansQuery(PLAN_COLUMNS),
+    ]),
+    loadAddons(admin, { fresh: true }),
   ])
+  const addonsMigrated = !!(await admin.from('plan_addons').select('id').limit(1)).data
   return {
     migrated: snapshot.migrated,
     account: { id: accountId, name: snapshot.accountName },
@@ -52,6 +64,9 @@ async function payload(admin: SupabaseClient, accountId: string) {
     limits: snapshot.limits,
     usage,
     plans: ((plansRes.data ?? []) as Record<string, unknown>[]).map(normalizePlan),
+    addons,
+    addons_migrated: addonsMigrated,
+    billing: accountBilling(snapshot.plan, snapshot.extras, addons),
   }
 }
 

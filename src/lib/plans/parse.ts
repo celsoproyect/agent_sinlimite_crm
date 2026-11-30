@@ -33,6 +33,8 @@ export interface PlanInput extends PlanLimitsRow {
   modules: EnabledModules
   is_active: boolean
   sort_order: number
+  /** Sector modules included for free (migration 090). */
+  sector_modules_included: number
 }
 
 export function parsePlanInput(body: unknown): Parsed<PlanInput> {
@@ -69,6 +71,10 @@ export function parsePlanInput(body: unknown): Parsed<PlanInput> {
   }
 
   const sortRaw = Number(b.sort_order ?? 0)
+  const sector = parseLimit(b.sector_modules_included ?? 0)
+  if (!sector.ok || (sector.value ?? 0) > 10) {
+    return { ok: false, error: 'sector_modules_included must be a whole number from 0 to 10' }
+  }
   return {
     ok: true,
     value: {
@@ -81,8 +87,16 @@ export function parsePlanInput(body: unknown): Parsed<PlanInput> {
       modules,
       is_active: b.is_active !== false,
       sort_order: Number.isInteger(sortRaw) ? sortRaw : 0,
+      sector_modules_included: sector.value ?? 0,
     },
   }
+}
+
+/** The plan columns added by migration 090, dropped when it hasn't run. */
+export function withoutPlanAddonColumns<T extends object>(row: T): Omit<T, 'sector_modules_included'> {
+  const copy = { ...row } as T & { sector_modules_included?: unknown }
+  delete copy.sector_modules_included
+  return copy
 }
 
 /**
@@ -112,6 +126,25 @@ export interface ExtraInput {
   module_key: ModuleKey | null
   expires_at: string | null
   note: string | null
+  /**
+   * A catalog add-on (migration 090). The route checks it exists and fills
+   * module_key with its first module and the price with the catalog's
+   * when none was typed.
+   */
+  addon_id: string | null
+  /** Monthly price for this client; null = not billed (a gift). */
+  price: number | null
+  currency: string | null
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** A price field: blank = null, otherwise a number ≥ 0 rounded to cents. */
+export function parsePrice(raw: unknown): { ok: true; value: number | null } | { ok: false } {
+  if (raw === null || raw === undefined || raw === '') return { ok: true, value: null }
+  const n = typeof raw === 'number' ? raw : Number(String(raw).trim())
+  if (!Number.isFinite(n) || n < 0 || n > 10_000_000) return { ok: false }
+  return { ok: true, value: Math.round(n * 100) / 100 }
 }
 
 /** First instant of the next business month (when "this month" extras end). */
@@ -130,8 +163,14 @@ export function parseExtraInput(body: unknown, now: Date = new Date()): Parsed<E
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
   const resource = b.resource
   let module_key: ModuleKey | null = null
+  let addon_id: string | null = null
   let quantity = 0
-  if (resource === 'module') {
+  if (resource === 'addon') {
+    if (typeof b.addon_id !== 'string' || !UUID_RE.test(b.addon_id)) {
+      return { ok: false, error: 'addon_id is not an add-on' }
+    }
+    addon_id = b.addon_id
+  } else if (resource === 'module') {
     if (typeof b.module_key !== 'string' || !isModuleKey(b.module_key)) {
       return { ok: false, error: 'module_key is not a module' }
     }
@@ -160,7 +199,26 @@ export function parseExtraInput(body: unknown, now: Date = new Date()): Parsed<E
     return { ok: false, error: 'duration must be permanent, month or until' }
   }
 
+  const price = parsePrice(b.price)
+  if (!price.ok) return { ok: false, error: 'price must be a number ≥ 0 or blank' }
+  const currency =
+    price.value !== null && typeof b.currency === 'string' && /^[A-Za-z]{3}$/.test(b.currency.trim())
+      ? b.currency.trim().toUpperCase()
+      : null
+
   const note =
     typeof b.note === 'string' && b.note.trim() ? b.note.trim().slice(0, 200) : null
-  return { ok: true, value: { resource: resource as ExtraResource, quantity, module_key, expires_at, note } }
+  return {
+    ok: true,
+    value: {
+      resource: addon_id ? 'module' : (resource as ExtraResource),
+      quantity,
+      module_key,
+      expires_at,
+      note,
+      addon_id,
+      price: price.value,
+      currency,
+    },
+  }
 }

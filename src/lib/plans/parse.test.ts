@@ -69,7 +69,16 @@ describe('parseExtraInput', () => {
     const r = parseExtraInput({ resource: 'users', quantity: 2, duration: 'permanent', note: ' pagó ' }, NOW)
     expect(r).toEqual({
       ok: true,
-      value: { resource: 'users', quantity: 2, module_key: null, expires_at: null, note: 'pagó' },
+      value: {
+        resource: 'users',
+        quantity: 2,
+        module_key: null,
+        expires_at: null,
+        note: 'pagó',
+        addon_id: null,
+        price: null,
+        currency: null,
+      },
     })
   })
 
@@ -94,5 +103,43 @@ describe('parseExtraInput', () => {
     expect(parseExtraInput({ resource: 'users', quantity: 0, duration: 'permanent' }, NOW).ok).toBe(false)
     expect(parseExtraInput({ resource: 'gold', quantity: 1, duration: 'permanent' }, NOW).ok).toBe(false)
     expect(parseExtraInput({ resource: 'users', quantity: 1, duration: 'forever' }, NOW).ok).toBe(false)
+  })
+})
+
+describe('parseExtraInput (add-ons and prices, migration 090)', () => {
+  const ADDON = '0b7c3a52-5d1e-4f6a-9c2b-8e1f4a3d2c10'
+
+  it('turns a catalog add-on into a module extra with its id', () => {
+    const r = parseExtraInput({ resource: 'addon', addon_id: ADDON, duration: 'permanent', price: '29', currency: 'usd' }, NOW)
+    expect(r).toMatchObject({
+      ok: true,
+      value: { resource: 'module', addon_id: ADDON, module_key: null, price: 29, currency: 'USD' },
+    })
+  })
+
+  it('refuses an add-on without a valid id', () => {
+    expect(parseExtraInput({ resource: 'addon', addon_id: 'x', duration: 'permanent' }, NOW).ok).toBe(false)
+  })
+
+  it('keeps a blank price as a gift and drops its currency', () => {
+    const r = parseExtraInput({ resource: 'module', module_key: 'events', duration: 'permanent', price: '', currency: 'USD' }, NOW)
+    expect(r.ok && r.value.price).toBeNull()
+    expect(r.ok && r.value.currency).toBeNull()
+  })
+
+  it('refuses a negative price', () => {
+    expect(parseExtraInput({ resource: 'users', quantity: 1, duration: 'permanent', price: -1 }, NOW).ok).toBe(false)
+  })
+})
+
+describe('parsePlanInput sector modules (migration 090)', () => {
+  it('defaults to 0 and accepts up to 10', () => {
+    const base = { name: 'X', price: 1 }
+    const none = parsePlanInput(base)
+    expect(none.ok && none.value.sector_modules_included).toBe(0)
+    const one = parsePlanInput({ ...base, sector_modules_included: '1' })
+    expect(one.ok && one.value.sector_modules_included).toBe(1)
+    expect(parsePlanInput({ ...base, sector_modules_included: 11 }).ok).toBe(false)
+    expect(parsePlanInput({ ...base, sector_modules_included: 1.5 }).ok).toBe(false)
   })
 })

@@ -496,6 +496,21 @@ function HoursStep({ status, onRefresh }: { status: Status; onRefresh: () => Pro
       </div>
     );
   }
+  // Option a (migration 090): the business type no longer switches its
+  // sector module on by itself; on a plan without one it is an add-on.
+  const missingSector =
+    (status.business_type === "restaurant" && !status.restaurant) ||
+    (status.business_type === "events" && !status.events);
+  if (missingSector) {
+    return (
+      <div>
+        <StepHead title={t("title")} body={t("bodySectorAddon")} />
+        <Link href="/settings?tab=plan" className={buttonVariants({ variant: "outline" })}>
+          {t("seeAddons")}
+        </Link>
+      </div>
+    );
+  }
   const link = status.restaurant ? "/restaurant" : status.events ? "/events" : null;
   return (
     <div>

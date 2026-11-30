@@ -2,12 +2,16 @@
 // Business types (migration 088) — shared by the server and the browser.
 //
 // The type an account picks (at signup, when the super admin creates it,
-// or in the onboarding wizard) decides which business-specific
-// ("vertical") modules it gets on top of its plan:
-//   - its own vertical modules are switched on,
+// or in the onboarding wizard) shapes its start (prompt, wizard steps)
+// and its business-specific ("vertical") modules on top of its plan:
 //   - the other verticals are switched off, so a restaurant never sees
 //     doctors and a clinic never sees tables,
+//   - its own vertical is switched on only when the plan includes a
+//     sector module (`plans.sector_modules_included`, migration 090:
+//     Negocio). Otherwise it is a paid add-on (account extras), and the
+//     plan's own switch stands,
 //   - 'general' leaves the verticals as the plan says.
+// Accounts with no plan have no limits, so they get their own vertical.
 // Everything else (Instagram, broadcasts, reports…) stays the plan's.
 // Module extras still win over all of this (planModules in limits.ts).
 // ============================================================
@@ -51,14 +55,23 @@ export const BUSINESS_TYPE_MODULES: Record<BusinessType, readonly ModuleKey[]> =
 }
 
 /**
- * The module switches a business type forces, or {} for none/general.
- * Pure.
+ * The module switches a business type forces, or {} for none/general:
+ * the other verticals off and, with `includeOwn` (the default: accounts
+ * with no plan), its own vertical on. Without it the own vertical keeps
+ * whatever the plan says. Pure.
  */
-export function businessTypeModules(type: BusinessType | null | undefined): EnabledModules {
+export function businessTypeModules(
+  type: BusinessType | null | undefined,
+  opts: { includeOwn?: boolean } = {},
+): EnabledModules {
   if (!type || type === 'general') return {}
+  const includeOwn = opts.includeOwn !== false
   const own = new Set(BUSINESS_TYPE_MODULES[type])
   const out: EnabledModules = {}
-  for (const key of VERTICAL_MODULES) out[key] = own.has(key)
+  for (const key of VERTICAL_MODULES) {
+    if (!own.has(key)) out[key] = false
+    else if (includeOwn) out[key] = true
+  }
   return out
 }
 

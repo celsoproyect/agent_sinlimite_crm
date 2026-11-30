@@ -4,16 +4,23 @@
 //   GET   every plan, with how many accounts are on each, plus its
 //         website fields (migration 089; `website_migrated: false` before)
 //   POST  create a plan (limits blank = unlimited). Before 089 the
-//         website fields are dropped and `website_saved: false` comes back.
+//         website fields are dropped and `website_saved: false` comes back;
+//         before 090 `sector_modules_included` is dropped.
 // ============================================================
 
 import { NextResponse } from 'next/server'
 
 import { requireSuperAdmin, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/super-admin/admin-client'
-import { parsePlanInput, parsePlanWebsiteInput } from '@/lib/plans/parse'
-import { PLAN_COLUMNS, isMissingSchema, normalizePlan } from '@/lib/plans/server'
-import { PLAN_WEBSITE_COLUMNS, isMissingColumn, normalizePlanWebsite } from '@/lib/plans/public'
+import { parsePlanInput, parsePlanWebsiteInput, withoutPlanAddonColumns } from '@/lib/plans/parse'
+import {
+  PLAN_COLUMNS,
+  PLAN_SECTOR_COLUMN,
+  isMissingSchema,
+  normalizePlan,
+  withSchemaFallback,
+} from '@/lib/plans/server'
+import { PLAN_WEBSITE_COLUMNS, normalizePlanWebsite } from '@/lib/plans/public'
 
 export async function GET() {
   try {
@@ -25,12 +32,11 @@ export async function GET() {
         .select(columns)
         .order('sort_order', { ascending: true })
         .order('price', { ascending: true })
-    let websiteMigrated = true
-    let { data, error } = await query(`${PLAN_COLUMNS}, ${PLAN_WEBSITE_COLUMNS}`)
-    if (error && isMissingColumn(error.code)) {
-      websiteMigrated = false
-      ;({ data, error } = await query(PLAN_COLUMNS))
-    }
+    const { data, error, attempt } = await withSchemaFallback([
+      () => query(`${PLAN_COLUMNS}, ${PLAN_WEBSITE_COLUMNS}, ${PLAN_SECTOR_COLUMN}`),
+      () => query(`${PLAN_COLUMNS}, ${PLAN_WEBSITE_COLUMNS}`),
+      () => query(PLAN_COLUMNS),
+    ])
     if (error) {
       if (isMissingSchema(error.code)) {
         return NextResponse.json({ plans: [], migrated: false })
@@ -47,7 +53,8 @@ export async function GET() {
 
     return NextResponse.json({
       migrated: true,
-      website_migrated: websiteMigrated,
+      website_migrated: attempt < 2,
+      addons_migrated: attempt === 0,
       plans: ((data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
         ...normalizePlan(row),
         ...normalizePlanWebsite(row),
@@ -67,14 +74,14 @@ export async function POST(request: Request) {
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
 
     const website = parsePlanWebsiteInput(body)
+    const core = withoutPlanAddonColumns(parsed.value)
     const insert = (row: object) =>
       supabaseAdmin().from('plans').insert(row).select(PLAN_COLUMNS).single()
-    let websiteSaved = true
-    let { data, error } = await insert({ ...parsed.value, ...website })
-    if (error && isMissingColumn(error.code)) {
-      websiteSaved = false
-      ;({ data, error } = await insert(parsed.value))
-    }
+    const { data, error, attempt } = await withSchemaFallback([
+      () => insert({ ...parsed.value, ...website }),
+      () => insert({ ...core, ...website }),
+      () => insert(core),
+    ])
     if (error) {
       if (isMissingSchema(error.code)) {
         return NextResponse.json(
@@ -87,7 +94,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({
       plan: normalizePlan(data as Record<string, unknown>),
-      website_saved: websiteSaved,
+      website_saved: attempt < 2,
     })
   } catch (err) {
     return toErrorResponse(err)

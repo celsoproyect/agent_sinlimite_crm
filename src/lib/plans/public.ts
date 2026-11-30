@@ -15,6 +15,7 @@ import {
   PLAN_WEBSITE_DEFAULTS,
   type BillingInterval,
   type Plan,
+  type PlanAddon,
   type PlanLimitsRow,
   type PlanWebsite,
 } from './types'
@@ -93,6 +94,35 @@ export interface PublicPlan {
   features: string[]
   /** The modules it includes (the website's compare table reads them). */
   modules: ModuleKey[]
+  /** Sector modules included for free (migration 090; 0 before). */
+  sector_modules_included: number
+}
+
+/** An add-on as the website shows it (migration 090). */
+export interface PublicAddon {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  currency: string
+  is_sector: boolean
+  modules: ModuleKey[]
+}
+
+/** Active add-ons marked for the website, in the Super admin order. */
+export function websiteAddons(rows: PlanAddon[]): PublicAddon[] {
+  return rows
+    .filter((a) => a.is_active && a.show_on_website && a.modules.length > 0)
+    .sort((a, b) => a.sort_order - b.sort_order || a.price - b.price || a.name.localeCompare(b.name))
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      description: a.description?.trim() || null,
+      price: Number(a.price ?? 0),
+      currency: a.currency || 'USD',
+      is_sector: a.is_sector,
+      modules: a.modules,
+    }))
 }
 
 export type WebsitePlanRow = Plan & PlanWebsite
@@ -122,6 +152,7 @@ export function toPublicPlan(plan: WebsitePlanRow): PublicPlan {
     features_heading: plan.features_heading?.trim() || DEFAULT_FEATURES_HEADING,
     features,
     modules,
+    sector_modules_included: Math.max(0, Number(plan.sector_modules_included ?? 0) || 0),
   }
 }
 

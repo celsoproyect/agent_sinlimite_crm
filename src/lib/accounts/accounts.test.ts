@@ -74,6 +74,52 @@ describe('planModules with a business type', () => {
   it('keeps the plan when there is no type', () => {
     expect(planModules({ clinic: true }, [], NOW, null).clinic).toBe(true)
   })
+  // Option a (migration 090): the type no longer gives its sector module away.
+  it('does not switch the own sector module on when the plan includes none', () => {
+    const out = planModules({}, [], NOW, 'restaurant', { sectorIncluded: 0 })
+    expect(out.restaurant).toBe(false)
+    expect(out.clinic).toBe(false)
+  })
+
+  it('keeps the pre-090 rule when the plan has no sector count yet', () => {
+    expect(planModules({}, [], NOW, 'restaurant').restaurant).toBe(true)
+  })
+
+  it('switches it on when the plan includes a sector module', () => {
+    const out = planModules({}, [], NOW, 'restaurant', { sectorIncluded: 1 })
+    expect(out.restaurant).toBe(true)
+    expect(out.waitlist).toBe(true)
+    expect(out.events).toBe(false)
+  })
+
+  it('turns on every module of an add-on extra', () => {
+    const extra = {
+      id: 'x',
+      resource: 'module',
+      quantity: 0,
+      module_key: 'restaurant',
+      addon_id: 'addon-1',
+      price: 29,
+      currency: 'USD',
+      expires_at: null,
+      note: null,
+      created_at: '2026-01-01T00:00:00Z',
+    } as const
+    const out = planModules({}, [extra], NOW, 'general', {
+      addons: [{ id: 'addon-1', modules: ['restaurant', 'waitlist'] }],
+    })
+    expect(out.restaurant).toBe(true)
+    expect(out.waitlist).toBe(true)
+  })
+})
+
+describe('businessTypeModules without the own module', () => {
+  it('only switches the other verticals off', () => {
+    const out = businessTypeModules('events', { includeOwn: false })
+    expect(out.events).toBeUndefined()
+    expect(out.restaurant).toBe(false)
+    expect(out.clinic).toBe(false)
+  })
 })
 
 describe('provision helpers', () => {

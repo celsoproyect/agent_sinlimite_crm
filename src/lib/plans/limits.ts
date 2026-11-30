@@ -11,6 +11,7 @@ import {
   PLAN_LIMIT_COLUMN,
   PLAN_RESOURCES,
   type AccountExtra,
+  type PlanAddon,
   type Limits,
   type PlanLimitsRow,
   type PlanResource,
@@ -56,23 +57,34 @@ export function effectiveLimits(
 
 /**
  * The module switches an account gets from its plan, its business type
- * (migration 088: its own vertical modules on, the other verticals off)
- * and its module extras, in that order: every module key, explicitly on
- * or off, ready to be written to `accounts.enabled_modules`. A key the
- * plan doesn't mention keeps the module's default (on, except the
- * default-off ones).
+ * (migration 088: the other verticals off; its own vertical on only when
+ * the plan includes a sector module, migration 090) and its module extras,
+ * in that order: every module key, explicitly on or off, ready to be
+ * written to `accounts.enabled_modules`. A key the plan doesn't mention
+ * keeps the module's default (on, except the default-off ones). An extra
+ * from a catalog add-on switches on every module of that add-on.
  */
 export function planModules(
   planModulesMap: EnabledModules,
   extras: AccountExtra[],
   now: Date = new Date(),
   businessType: BusinessType | null = null,
+  opts: { sectorIncluded?: number; addons?: Pick<PlanAddon, 'id' | 'modules'>[] } = {},
 ): EnabledModules {
   const out: EnabledModules = {}
   for (const key of MODULE_KEYS) out[key] = isModuleEnabled(planModulesMap, key)
-  Object.assign(out, businessTypeModules(businessType))
+  Object.assign(
+    out,
+    // undefined = the plan was read before migration 090: keep the old rule.
+    businessTypeModules(businessType, {
+      includeOwn: opts.sectorIncluded === undefined || opts.sectorIncluded > 0,
+    }),
+  )
+  const addonModules = new Map((opts.addons ?? []).map((a) => [a.id, a.modules]))
   for (const e of activeExtras(extras, now)) {
-    if (e.resource === 'module' && e.module_key) out[e.module_key] = true
+    if (e.resource !== 'module') continue
+    const keys = (e.addon_id && addonModules.get(e.addon_id)) || (e.module_key ? [e.module_key] : [])
+    for (const key of keys) out[key] = true
   }
   return out
 }

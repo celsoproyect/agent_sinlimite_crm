@@ -27,6 +27,7 @@ import { PlatformAiPanel } from '@/components/super-admin/platform-ai-panel';
 import { AccountsAiPanel } from '@/components/super-admin/accounts-ai-panel';
 import { SupportSessionsPanel } from '@/components/super-admin/support-sessions-panel';
 import { PlansPanel } from '@/components/super-admin/plans-panel';
+import { AddonsPanel } from '@/components/super-admin/addons-panel';
 import { SignupSettingsPanel } from '@/components/super-admin/signup-settings-panel';
 
 type TabId = 'branding' | 'account' | 'ai' | 'accounts' | 'plans' | 'signup' | 'support' | 'users' | 'modules';
@@ -148,6 +149,9 @@ function SuperAdminPageInner() {
         </TabsContent>
         <TabsContent value="plans" className="mt-4">
           <PlansPanel />
+          <div className="mt-10">
+            <AddonsPanel />
+          </div>
         </TabsContent>
         <TabsContent value="signup" className="mt-4">
           <SignupSettingsPanel />

@@ -3,7 +3,8 @@
 //
 //   PATCH  edit the plan; the accounts on it get the new modules and
 //          limits right away. The website fields (migration 089) are
-//          dropped before 089 runs, answering `website_saved: false`.
+//          dropped before 089 runs, answering `website_saved: false`;
+//          `sector_modules_included` (090) is dropped before 090.
 //   DELETE remove it; its accounts are left with no plan (no limits)
 // ============================================================
 
@@ -11,13 +12,13 @@ import { NextResponse } from 'next/server'
 
 import { requireSuperAdmin, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/super-admin/admin-client'
-import { parsePlanInput, parsePlanWebsiteInput } from '@/lib/plans/parse'
-import { isMissingColumn } from '@/lib/plans/public'
+import { parsePlanInput, parsePlanWebsiteInput, withoutPlanAddonColumns } from '@/lib/plans/parse'
 import {
   PLAN_COLUMNS,
   clearPlanCache,
   normalizePlan,
   syncAccountModules,
+  withSchemaFallback,
 } from '@/lib/plans/server'
 
 type Params = { params: Promise<{ id: string }> }
@@ -38,12 +39,13 @@ export async function PATCH(request: Request, { params }: Params) {
         .update({ ...row, updated_at: new Date().toISOString() })
         .eq('id', id)
         .select(PLAN_COLUMNS)
-    let websiteSaved = true
-    let { data, error } = await update({ ...parsed.value, ...website })
-    if (error && isMissingColumn(error.code)) {
-      websiteSaved = false
-      ;({ data, error } = await update(parsed.value))
-    }
+    const core = withoutPlanAddonColumns(parsed.value)
+    const { data: rows, error, attempt } = await withSchemaFallback([
+      () => update({ ...parsed.value, ...website }),
+      () => update({ ...core, ...website }),
+      () => update(core),
+    ])
+    const data = rows as Record<string, unknown>[] | null
     if (error) {
       console.error('[PATCH /api/super-admin/plans/:id] error:', error)
       return NextResponse.json({ error: 'Failed to save plan' }, { status: 500 })
@@ -59,8 +61,8 @@ export async function PATCH(request: Request, { params }: Params) {
     }
 
     return NextResponse.json({
-      plan: normalizePlan(data[0] as Record<string, unknown>),
-      website_saved: websiteSaved,
+      plan: normalizePlan(data[0]),
+      website_saved: attempt < 2,
     })
   } catch (err) {
     return toErrorResponse(err)

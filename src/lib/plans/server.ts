@@ -16,15 +16,19 @@ import { supportVisitorIds } from '@/lib/support/sessions'
 import type { EnabledModules } from '@/lib/modules'
 import { isBusinessType, type BusinessType } from '@/lib/accounts/business-types'
 
+import { ADDON_COLUMNS, normalizeAddon, sortAddons } from './addons'
 import { effectiveLimits, planModules, planState, remaining, type PlanStateInfo } from './limits'
 import type {
   AccountExtra,
   Limits,
   Plan,
+  PlanAddon,
   PlanResource,
   PlanStatus,
   Usage,
 } from './types'
+
+const CACHE_MS = 30_000
 
 /** Postgres/PostgREST codes for a table or column that isn't there yet. */
 export function isMissingSchema(code: string | undefined): boolean {
@@ -34,12 +38,83 @@ export function isMissingSchema(code: string | undefined): boolean {
 export const PLAN_COLUMNS =
   'id, name, description, price, currency, billing_interval, ai_replies_month, max_users, max_contacts, broadcasts_month, max_kb_documents, modules, is_active, sort_order'
 
+/** Added by migration 090; selected apart so older databases keep working. */
+export const PLAN_SECTOR_COLUMN = 'sector_modules_included'
+
+const EXTRA_COLUMNS = 'id, resource, quantity, module_key, expires_at, note, created_at'
+/** The extra's add-on and price (migration 090). */
+const EXTRA_BILLING_COLUMNS = 'addon_id, price, currency'
+
+/**
+ * `sector_modules_included` stays undefined when the row was read without
+ * the 090 column: planModules then keeps the pre-090 rule (the business
+ * type's own vertical on), so a sync before the migration takes nothing away.
+ */
 export function normalizePlan(row: Record<string, unknown>): Plan {
-  return {
+  const plan: Plan = {
     ...(row as unknown as Plan),
     price: Number(row.price ?? 0),
     modules: (row.modules as EnabledModules | null) ?? {},
   }
+  if ('sector_modules_included' in row) {
+    const sector = Number(row.sector_modules_included ?? 0)
+    plan.sector_modules_included = Number.isInteger(sector) && sector > 0 ? sector : 0
+  }
+  return plan
+}
+
+export function normalizeExtra(row: Record<string, unknown>): AccountExtra {
+  const price = row.price === null || row.price === undefined ? null : Number(row.price)
+  return {
+    ...(row as unknown as AccountExtra),
+    addon_id: typeof row.addon_id === 'string' ? row.addon_id : null,
+    price: price !== null && Number.isFinite(price) ? price : null,
+    currency: typeof row.currency === 'string' && row.currency ? row.currency : null,
+  }
+}
+
+type QueryResult = { data: unknown; error: { code?: string; message: string } | null }
+
+/**
+ * Runs each attempt in turn while the previous one failed on a missing
+ * column/table, so a query can ask for the newest columns first and fall
+ * back to older selections until the owner pastes the migration.
+ */
+export async function withSchemaFallback(
+  attempts: (() => PromiseLike<QueryResult>)[],
+): Promise<QueryResult & { attempt: number }> {
+  let last: QueryResult = { data: null, error: null }
+  for (let i = 0; i < attempts.length; i++) {
+    last = await attempts[i]()
+    if (!last.error || !isMissingSchema(last.error.code)) return { ...last, attempt: i }
+  }
+  return { ...last, attempt: attempts.length - 1 }
+}
+
+const addonCache: { at: number; value: PlanAddon[] } = { at: 0, value: [] }
+
+/**
+ * The add-on catalog (migration 090), in display order; [] before 090.
+ * Cached 30s; the super admin's add-on routes clear it.
+ */
+export async function loadAddons(
+  db: SupabaseClient = supabaseAdmin(),
+  opts: { fresh?: boolean } = {},
+): Promise<PlanAddon[]> {
+  if (!opts.fresh && addonCache.at && Date.now() - addonCache.at < CACHE_MS) return addonCache.value
+  const { data, error } = await db.from('plan_addons').select(ADDON_COLUMNS)
+  if (error) {
+    if (!isMissingSchema(error.code)) console.error('[plans] add-ons load failed:', error.message)
+    return []
+  }
+  const value = sortAddons(((data ?? []) as Record<string, unknown>[]).map(normalizeAddon))
+  addonCache.at = Date.now()
+  addonCache.value = value
+  return value
+}
+
+export function clearAddonCache(): void {
+  addonCache.at = 0
 }
 
 export interface PlanSnapshot {
@@ -63,7 +138,6 @@ export interface PlanSnapshot {
   migrated: boolean
 }
 
-const CACHE_MS = 30_000
 const cache = new Map<string, { at: number; value: PlanSnapshot }>()
 
 /** Drop the cached snapshot after the super admin changes an account. */
@@ -99,24 +173,31 @@ export async function loadPlanSnapshot(
 
   let plan: Plan | null = null
   let extras: AccountExtra[] = []
-  if (migrated && account?.plan_id) {
-    const { data } = await db
-      .from('plans')
-      .select(PLAN_COLUMNS)
-      .eq('id', account.plan_id as string)
-      .maybeSingle()
+  const planId = account?.plan_id as string | null | undefined
+  if (migrated && planId) {
+    const planQuery = (columns: string) =>
+      db.from('plans').select(columns).eq('id', planId).maybeSingle()
+    const { data } = await withSchemaFallback([
+      () => planQuery(`${PLAN_COLUMNS}, ${PLAN_SECTOR_COLUMN}`),
+      () => planQuery(PLAN_COLUMNS),
+    ])
     plan = data ? normalizePlan(data as Record<string, unknown>) : null
   }
   if (migrated) {
-    const { data, error } = await db
-      .from('account_extras')
-      .select('id, resource, quantity, module_key, expires_at, note, created_at')
-      .eq('account_id', accountId)
-      .order('created_at', { ascending: false })
+    const extrasQuery = (columns: string) =>
+      db
+        .from('account_extras')
+        .select(columns)
+        .eq('account_id', accountId)
+        .order('created_at', { ascending: false })
+    const { data, error } = await withSchemaFallback([
+      () => extrasQuery(`${EXTRA_COLUMNS}, ${EXTRA_BILLING_COLUMNS}`),
+      () => extrasQuery(EXTRA_COLUMNS),
+    ])
     if (error && !isMissingSchema(error.code)) {
       console.error('[plans] extras load failed:', error.message)
     }
-    extras = (data as AccountExtra[] | null) ?? []
+    extras = ((data as Record<string, unknown>[] | null) ?? []).map(normalizeExtra)
   }
 
   const status = ((account?.plan_status as PlanStatus | undefined) ?? 'active') as PlanStatus
@@ -304,10 +385,10 @@ export async function loadBusinessType(
 }
 
 /**
- * Write the plan's modules (plus the business type's and the module
- * extras) to
- * `accounts.enabled_modules`, so every existing module gate follows the
- * plan. Accounts with no plan keep their hand-set switches.
+ * Write the plan's modules (plus the business type's, the included sector
+ * module and the module/add-on extras) to `accounts.enabled_modules`, so
+ * every existing module gate follows the plan. Accounts with no plan keep
+ * their hand-set switches.
  */
 export async function syncAccountModules(db: SupabaseClient, accountId: string): Promise<void> {
   clearPlanCache(accountId)
@@ -318,6 +399,10 @@ export async function syncAccountModules(db: SupabaseClient, accountId: string):
     snapshot.extras,
     new Date(),
     await loadBusinessType(db, accountId),
+    {
+      sectorIncluded: snapshot.plan.sector_modules_included,
+      addons: snapshot.extras.some((e) => e.addon_id) ? await loadAddons(db, { fresh: true }) : [],
+    },
   )
   const { error } = await db.from('accounts').update({ enabled_modules: modules }).eq('id', accountId)
   if (error) console.error('[plans] module sync failed:', error.message)

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/hooks/use-auth";
+import type { AccountBilling } from "@/lib/plans/billing";
 import type { ExtraResource, Limits, PlanState, Usage } from "@/lib/plans/types";
 
 export interface AccountPlanInfo {
@@ -28,8 +29,23 @@ export interface AccountPlanInfo {
     quantity: number;
     module_key: string | null;
     expires_at: string | null;
+    /** The catalog add-on's name (migration 090). */
+    addon_name?: string | null;
+    price?: number | null;
+    currency?: string | null;
   }[];
   upgrade_url: string;
+  /** Plan + priced extras (migration 090). */
+  billing?: AccountBilling;
+  /** Add-ons the account can still ask for, each with a WhatsApp link. */
+  available_addons?: {
+    id: string;
+    name: string;
+    description: string | null;
+    price: number;
+    currency: string;
+    request_url: string;
+  }[];
 }
 
 // One request per account shared by the banner, the suspended screen and

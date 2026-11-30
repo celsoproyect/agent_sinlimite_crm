@@ -3468,7 +3468,11 @@
       "features": "Lo que incluye (una línea por punto)",
       "featuresPlaceholder": "Agente de IA que atiende y vende\nCatálogo con fotos y precios",
       "featuresHint": "Las cantidades (respuestas de IA, usuarios, contactos y documentos) se agregan solas desde los límites. Si lo dejas vacío, la web arma la lista con los módulos del plan.",
-      "websiteNotSaved": "Plan guardado, pero sin los campos de la web: falta aplicar la migración 089."
+      "websiteNotSaved": "Plan guardado, pero sin los campos de la web: falta aplicar la migración 089.",
+      "sectorIncluded": "Módulos de sector incluidos",
+      "sectorIncludedHint": "Cuántos módulos de sector (Profesionales, Restaurante, Eventos, Inmobiliaria) trae gratis el plan. Se activa el que corresponde al tipo de negocio de la cuenta; cualquier otro se cobra como módulo adicional. 0 = ninguno.",
+      "sectorIncludedCount": "{count, plural, one {# módulo de sector incluido} other {# módulos de sector incluidos}}",
+      "addonsMigrationPending": "Falta aplicar la migración 090 en Supabase para guardar este campo."
     },
     "accountPlan": {
       "title": "Plan de {name}",
@@ -3510,7 +3514,18 @@
       "extraNote": "Nota (opcional)",
       "extraNotePlaceholder": "Ej. pagó paquete de 500 respuestas",
       "addExtraButton": "Agregar",
-      "extraAdded": "Extra agregado."
+      "extraAdded": "Extra agregado.",
+      "billingTitle": "Lo que paga este cliente",
+      "billingPlan": "Plan {name}",
+      "billingTotal": "Total",
+      "billingHint": "Plan + módulos adicionales y extras con precio que estén vigentes. Es lo que se le cobrará (también con la pasarela de pago).",
+      "extraAddon": "Módulo {name}",
+      "extraFree": "sin costo",
+      "extraAddonOption": "Un módulo adicional (con precio)",
+      "extraAddonLabel": "Módulo adicional",
+      "extraPrice": "Precio por mes ({currency})",
+      "extraPricePlaceholder": "Sin costo",
+      "extraPriceHint": "Se suma a lo que paga cada mes mientras el extra esté vigente. Vacío = regalo, no se cobra."
     },
     "tabSignup": "Registro",
     "createAccount": {
@@ -3518,7 +3533,7 @@
       "description": "Crea la cuenta, el usuario dueño y su plan de una vez. Al final te damos el enlace y los datos de acceso para enviárselos.",
       "businessName": "Nombre del negocio",
       "businessType": "Tipo de negocio",
-      "businessTypeHint": "Activa los módulos del tipo (clínica, restaurante, eventos, inmobiliaria) además de los del plan.",
+      "businessTypeHint": "Adapta el asistente de inicio y los textos al tipo de negocio. El módulo del sector (clínica, restaurante, eventos, inmobiliaria) solo se activa si el plan lo incluye (Negocio) o si le agregas ese módulo adicional.",
       "ownerName": "Nombre del dueño",
       "email": "Correo del dueño",
       "password": "Contraseña temporal",
@@ -3584,6 +3599,50 @@
       "callbackUrl": "URL de retorno (Redirect URL)",
       "copy": "Copiar",
       "recommended": "Recomendado"
+    },
+    "addons": {
+      "title": "Módulos adicionales",
+      "description": "Lo que se vende aparte de cualquier plan (ej. Restaurante +$29/mes). Se le agrega a un cliente en Cuentas y consumo → Plan → Agregar extra, y su precio se suma a lo que paga cada mes.",
+      "newAddon": "Nuevo módulo adicional",
+      "migrationPending": "Falta aplicar la migración 090 en Supabase. Hasta entonces no hay catálogo de módulos adicionales ni precios por cuenta.",
+      "loading": "Cargando módulos adicionales…",
+      "loadFailed": "No se pudieron cargar los módulos adicionales.",
+      "empty": "Todavía no hay módulos adicionales.",
+      "pricePerMonth": "{price} / mes",
+      "sectorChip": "De sector",
+      "inactive": "Inactivo",
+      "hiddenOnWebsite": "Oculto en la web",
+      "accountsCount": "{count, plural, =0 {Ninguna cuenta lo tiene} one {# cuenta lo tiene} other {# cuentas lo tienen}}",
+      "edit": "Editar",
+      "newTitle": "Nuevo módulo adicional",
+      "editTitle": "Editar módulo adicional",
+      "dialogDesc": "Los módulos que activa y su precio mensual. Un cambio de módulos se aplica enseguida a las cuentas que lo tienen; un cambio de precio solo a las que lo reciban de ahora en adelante.",
+      "name": "Nombre",
+      "namePlaceholder": "Ej. Restaurante",
+      "descriptionLabel": "Descripción",
+      "descriptionHint": "Se muestra en la web y en Mi plan del cliente.",
+      "price": "Precio por mes",
+      "priceHint": "Es el precio sugerido; al agregarlo a un cliente puedes cambiarlo.",
+      "currency": "Moneda",
+      "sortOrder": "Orden",
+      "modulesTitle": "Módulos que activa",
+      "modulesHint": "Al dárselo a una cuenta se encienden estos módulos, aunque su plan no los incluya.",
+      "isSector": "Es de sector",
+      "isSectorHint": "\"De sector\" = módulo de un tipo de negocio (clínica, restaurante, eventos, inmobiliaria). Los planes con módulos de sector incluidos activan gratis el del tipo de negocio de la cuenta.",
+      "active": "Activo",
+      "showOnWebsite": "Mostrar en la web",
+      "nameRequired": "Ponle un nombre.",
+      "modulesRequired": "Elige al menos un módulo.",
+      "saved": "Módulo adicional guardado.",
+      "saveFailed": "No se pudo guardar.",
+      "delete": "Eliminar",
+      "deleteConfirm": "¿Eliminar este módulo adicional?",
+      "deleteYes": "Sí, eliminar",
+      "deleted": "Módulo adicional eliminado.",
+      "deleteFailed": "No se pudo eliminar.",
+      "inUse": "{count, plural, one {Una cuenta lo tiene} other {# cuentas lo tienen}}: quítaselo primero o desactívalo para que nadie más lo reciba.",
+      "cancel": "Cancelar",
+      "save": "Guardar"
     }
   },
   "Reports": {
@@ -4241,7 +4300,15 @@
       "title": "Tu cuenta está lista",
       "body": "Falta activar el pago del plan {plan}. Te contactaremos en breve, o escríbenos por WhatsApp para activarlo ahora.",
       "cta": "Activar por WhatsApp"
-    }
+    },
+    "billingTitle": "Tu pago mensual",
+    "billingPlan": "Plan {name}",
+    "billingAddon": "Módulo {name}",
+    "billingExtra": "Extra",
+    "billingTotal": "Total",
+    "addonsTitle": "Módulos adicionales",
+    "addonsHint": "Agrégalos a tu plan cuando los necesites; se suman a tu pago mensual.",
+    "addonRequest": "Solicitar"
   },
   "Assignment": {
     "title": "Asignación automática de chats",
@@ -4921,7 +4988,9 @@
       "set": "Configurar horario",
       "edit": "Editar horario",
       "saved": "Horario guardado.",
-      "openModule": "Abrir"
+      "openModule": "Abrir",
+      "bodySectorAddon": "Tu plan no incluye el módulo de tu tipo de negocio. Puedes agregarlo como módulo adicional desde Mi plan; mientras tanto el agente atiende normalmente.",
+      "seeAddons": "Ver módulos adicionales"
     },
     "team": {
       "title": "Tu equipo y tu catálogo",

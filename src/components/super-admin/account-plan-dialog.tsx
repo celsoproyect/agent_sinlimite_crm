@@ -28,6 +28,7 @@ import { MODULE_META } from './modules-panel';
 import { formatMoney } from './plans-panel';
 import { BUSINESS_TIME_ZONE, businessDate, businessToday } from '@/lib/business-timezone';
 import { MODULE_KEYS, isModuleKey, type ModuleKey } from '@/lib/modules';
+import type { AccountBilling } from '@/lib/plans/billing';
 import {
   PLAN_RESOURCES,
   PLAN_STATUSES,
@@ -35,6 +36,7 @@ import {
   type ExtraResource,
   type Limits,
   type Plan,
+  type PlanAddon,
   type PlanState,
   type PlanStatus,
   type Usage,
@@ -60,6 +62,10 @@ interface AccountPlanPayload {
   limits: Limits;
   usage: Usage;
   plans: Plan[];
+  /** Add-on catalog and the client's bill (migration 090). */
+  addons?: PlanAddon[];
+  addons_migrated?: boolean;
+  billing?: AccountBilling;
 }
 
 const NO_PLAN = '__none__';
@@ -163,8 +169,15 @@ export function AccountPlanDialog({
       year: 'numeric',
     }).format(new Date(iso));
 
+  const addonName = (id: string | null | undefined) =>
+    id ? (data?.addons ?? []).find((a) => a.id === id)?.name ?? null : null;
+
+  const money = (amount: number, currency: string) => formatMoney(amount, currency, locale);
+
   const extraLabel = (e: AccountExtra) =>
-    e.resource === 'module'
+    addonName(e.addon_id)
+      ? t('extraAddon', { name: addonName(e.addon_id) ?? '' })
+      : e.resource === 'module'
       ? tPlan('extraModule', {
           name:
             e.module_key && isModuleKey(e.module_key)
@@ -294,6 +307,49 @@ export function AccountPlanDialog({
               )}
             </section>
 
+            {/* What the client pays (migration 090) */}
+            {data.billing && data.billing.lines.length > 0 ? (
+              <section className="space-y-2">
+                <h4 className="text-sm font-semibold text-foreground">{t('billingTitle')}</h4>
+                <ul className="divide-y divide-border rounded-md border border-border text-sm">
+                  {data.billing.lines.map((line, i) => (
+                    <li key={line.extra_id ?? `plan-${i}`} className="flex flex-wrap justify-between gap-x-3 px-3 py-2">
+                      <span className="min-w-0 text-foreground">
+                        {line.kind === 'plan'
+                          ? t('billingPlan', { name: line.name ?? '' })
+                          : line.name
+                            ? t('extraAddon', { name: line.name })
+                            : (() => {
+                                const extra = data.extras.find((e) => e.id === line.extra_id);
+                                return extra ? extraLabel(extra) : '';
+                              })()}
+                      </span>
+                      <span className="tabular-nums text-foreground">
+                        {tPlan('pricePer', {
+                          price: money(line.amount, line.currency),
+                          interval: tPlan(`interval.${line.interval}`),
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                  <li className="flex flex-wrap justify-between gap-x-3 bg-muted/40 px-3 py-2 font-semibold">
+                    <span className="text-foreground">{t('billingTotal')}</span>
+                    <span className="tabular-nums text-foreground">
+                      {data.billing.totals
+                        .map((total) =>
+                          tPlan('pricePer', {
+                            price: money(total.amount, total.currency),
+                            interval: tPlan(`interval.${total.interval}`),
+                          }),
+                        )
+                        .join(' + ')}
+                    </span>
+                  </li>
+                </ul>
+                <p className="text-xs text-muted-foreground">{t('billingHint')}</p>
+              </section>
+            ) : null}
+
             {/* Usage */}
             <section className="space-y-3">
               <h4 className="text-sm font-semibold text-foreground">{tPlan('usageTitle')}</h4>
@@ -326,6 +382,16 @@ export function AccountPlanDialog({
                             {e.expires_at
                               ? tPlan('extraUntil', { date: day(paidThroughDay(e.expires_at) + 'T12:00:00Z') })
                               : tPlan('extraPermanent')}
+                            {e.price !== null && e.price !== undefined
+                              ? ` · ${
+                                  e.price > 0
+                                    ? tPlan('pricePer', {
+                                        price: money(e.price, e.currency ?? data.plan?.currency ?? 'USD'),
+                                        interval: tPlan('interval.month'),
+                                      })
+                                    : t('extraFree')
+                                }`
+                              : ''}
                             {e.note ? ` · ${e.note}` : ''}
                           </p>
                         </div>
@@ -345,6 +411,9 @@ export function AccountPlanDialog({
               )}
               <AddExtraForm
                 accountId={data.account.id}
+                addons={data.addons_migrated ? (data.addons ?? []).filter((a) => a.is_active) : []}
+                pricesMigrated={data.addons_migrated === true}
+                defaultCurrency={data.plan?.currency ?? 'USD'}
                 onAdded={() => {
                   void load();
                   onChanged();
@@ -359,12 +428,29 @@ export function AccountPlanDialog({
 }
 
 type Duration = 'permanent' | 'month' | 'until';
+/** What the form adds: a resource, a bare module, or a catalog add-on (090). */
+type ExtraChoice = ExtraResource | 'addon';
 
-function AddExtraForm({ accountId, onAdded }: { accountId: string; onAdded: () => void }) {
+function AddExtraForm({
+  accountId,
+  addons,
+  pricesMigrated,
+  defaultCurrency,
+  onAdded,
+}: {
+  accountId: string;
+  addons: PlanAddon[];
+  pricesMigrated: boolean;
+  defaultCurrency: string;
+  onAdded: () => void;
+}) {
   const t = useTranslations('SuperAdmin.accountPlan');
   const tPlan = useTranslations('Plan');
   const tSidebar = useTranslations('Sidebar');
-  const [resource, setResource] = useState<ExtraResource>('ai_replies');
+  const locale = useLocale();
+  const [resource, setResource] = useState<ExtraChoice>(addons.length ? 'addon' : 'ai_replies');
+  const [addonId, setAddonId] = useState(addons[0]?.id ?? '');
+  const [price, setPrice] = useState(addons[0] ? String(addons[0].price) : '');
   const [moduleKey, setModuleKey] = useState<ModuleKey>(MODULE_KEYS[0]);
   const [quantity, setQuantity] = useState('');
   const [duration, setDuration] = useState<Duration>('permanent');
@@ -372,16 +458,33 @@ function AddExtraForm({ accountId, onAdded }: { accountId: string; onAdded: () =
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const addon = addons.find((a) => a.id === addonId) ?? null;
+
+  const pickResource = (value: ExtraChoice) => {
+    setResource(value);
+    setPrice(value === 'addon' && addon ? String(addon.price) : '');
+  };
+
+  const pickAddon = (id: string) => {
+    setAddonId(id);
+    const next = addons.find((a) => a.id === id);
+    if (next) setPrice(String(next.price));
+  };
+
   const add = async () => {
     setSaving(true);
     try {
+      const counted = resource !== 'module' && resource !== 'addon';
       const res = await fetch(`/api/super-admin/accounts/${accountId}/extras`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           resource,
-          quantity: resource === 'module' ? undefined : Number(quantity),
+          quantity: counted ? Number(quantity) : undefined,
           module_key: resource === 'module' ? moduleKey : undefined,
+          addon_id: resource === 'addon' ? addonId : undefined,
+          price: pricesMigrated && price !== '' ? Number(price) : undefined,
+          currency: resource === 'addon' ? addon?.currency : defaultCurrency,
           duration,
           until: duration === 'until' ? until : undefined,
           note,
@@ -392,6 +495,7 @@ function AddExtraForm({ accountId, onAdded }: { accountId: string; onAdded: () =
       toast.success(t('extraAdded'));
       setQuantity('');
       setNote('');
+      if (resource !== 'addon') setPrice('');
       onAdded();
     } catch (err) {
       toast.error(err instanceof Error && err.message ? err.message : t('saveFailed'));
@@ -401,7 +505,11 @@ function AddExtraForm({ accountId, onAdded }: { accountId: string; onAdded: () =
   };
 
   const invalid =
-    (resource !== 'module' && !(Number(quantity) > 0)) || (duration === 'until' && !until);
+    (resource === 'addon'
+      ? !addon
+      : resource !== 'module' && !(Number(quantity) > 0)) ||
+    (duration === 'until' && !until) ||
+    (price !== '' && !(Number(price) >= 0));
 
   return (
     <div className="space-y-3 rounded-md border border-dashed border-border p-3">
@@ -409,11 +517,12 @@ function AddExtraForm({ accountId, onAdded }: { accountId: string; onAdded: () =
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label>{t('extraWhat')}</Label>
-          <Select value={resource} onValueChange={(v) => setResource(v as ExtraResource)}>
+          <Select value={resource} onValueChange={(v) => pickResource(v as ExtraChoice)}>
             <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              {addons.length > 0 && <SelectItem value="addon">{t('extraAddonOption')}</SelectItem>}
               {PLAN_RESOURCES.map((r) => (
                 <SelectItem key={r} value={r}>
                   {tPlan(`resources.${r}`)}
@@ -423,7 +532,23 @@ function AddExtraForm({ accountId, onAdded }: { accountId: string; onAdded: () =
             </SelectContent>
           </Select>
         </div>
-        {resource === 'module' ? (
+        {resource === 'addon' ? (
+          <div className="space-y-1.5">
+            <Label>{t('extraAddonLabel')}</Label>
+            <Select value={addonId} onValueChange={(v) => pickAddon(String(v ?? ""))}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {addons.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name} · {formatMoney(a.price, a.currency, locale)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : resource === 'module' ? (
           <div className="space-y-1.5">
             <Label>{t('extraModuleLabel')}</Label>
             <Select value={moduleKey} onValueChange={(v) => setModuleKey(v as ModuleKey)}>
@@ -476,6 +601,25 @@ function AddExtraForm({ accountId, onAdded }: { accountId: string; onAdded: () =
               value={until}
               onChange={(e) => setUntil(e.target.value)}
             />
+          </div>
+        ) : null}
+        {pricesMigrated ? (
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="extra-price">
+              {t('extraPrice', { currency: resource === 'addon' ? (addon?.currency ?? defaultCurrency) : defaultCurrency })}
+            </Label>
+            <Input
+              id="extra-price"
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              className="w-40"
+              value={price}
+              placeholder={t('extraPricePlaceholder')}
+              onChange={(e) => setPrice(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">{t('extraPriceHint')}</p>
           </div>
         ) : null}
         <div className="space-y-1.5 sm:col-span-2">

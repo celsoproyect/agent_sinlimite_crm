@@ -65,6 +65,7 @@ export function PlansPanel() {
   const [loading, setLoading] = useState(true);
   const [migrated, setMigrated] = useState(true);
   const [websiteMigrated, setWebsiteMigrated] = useState(true);
+  const [addonsMigrated, setAddonsMigrated] = useState(true);
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [editing, setEditing] = useState<PlanRow | 'new' | null>(null);
 
@@ -77,6 +78,7 @@ export function PlansPanel() {
       setPlans(data.plans ?? []);
       setMigrated(data.migrated !== false);
       setWebsiteMigrated(data.website_migrated !== false);
+      setAddonsMigrated(data.addons_migrated !== false);
     } catch {
       toast.error(t('loadFailed'));
     } finally {
@@ -158,6 +160,9 @@ export function PlansPanel() {
                 </ul>
                 <p className="text-xs text-muted-foreground">
                   {t('modulesCount', { count: included, total: MODULE_KEYS.length })} ·{' '}
+                  {(p.sector_modules_included ?? 0) > 0
+                    ? `${t('sectorIncludedCount', { count: p.sector_modules_included ?? 0 })} · `
+                    : ''}
                   {t('accountsCount', { count: p.account_count })}
                 </p>
                 <div className="flex justify-end">
@@ -174,6 +179,7 @@ export function PlansPanel() {
       <PlanDialog
         plan={editing}
         websiteMigrated={websiteMigrated}
+        addonsMigrated={addonsMigrated}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -194,6 +200,7 @@ interface PlanDraft {
   modules: EnabledModules;
   is_active: boolean;
   sort_order: string;
+  sector_modules_included: string;
   features: string;
   features_heading: string;
   featured: boolean;
@@ -220,6 +227,7 @@ function draftFrom(plan: PlanRow | null): PlanDraft {
     modules,
     is_active: plan?.is_active ?? true,
     sort_order: plan ? String(plan.sort_order) : '0',
+    sector_modules_included: String(plan?.sector_modules_included ?? 0),
     features: plan?.features ?? '',
     features_heading: plan?.features_heading ?? '',
     featured: plan?.featured ?? PLAN_WEBSITE_DEFAULTS.featured,
@@ -231,11 +239,13 @@ function draftFrom(plan: PlanRow | null): PlanDraft {
 function PlanDialog({
   plan,
   websiteMigrated,
+  addonsMigrated,
   onClose,
   onSaved,
 }: {
   plan: PlanRow | 'new' | null;
   websiteMigrated: boolean;
+  addonsMigrated: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -277,6 +287,7 @@ function PlanDialog({
         modules: draft.modules,
         is_active: draft.is_active,
         sort_order: Number(draft.sort_order) || 0,
+        sector_modules_included: Math.max(0, Math.floor(Number(draft.sector_modules_included) || 0)),
         features: draft.features,
         features_heading: draft.features_heading,
         featured: draft.featured,
@@ -444,6 +455,25 @@ function PlanDialog({
                 );
               })}
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="plan-sector">{t('sectorIncluded')}</Label>
+            <Input
+              id="plan-sector"
+              type="number"
+              min={0}
+              max={10}
+              step={1}
+              inputMode="numeric"
+              className="w-28"
+              value={draft.sector_modules_included}
+              onChange={(e) => set('sector_modules_included', e.target.value)}
+              disabled={!addonsMigrated}
+            />
+            <p className="text-xs text-muted-foreground">
+              {addonsMigrated ? t('sectorIncludedHint') : t('addonsMigrationPending')}
+            </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">

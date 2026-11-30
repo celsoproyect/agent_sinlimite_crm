@@ -57,6 +57,30 @@ export interface Plan extends PlanLimitsRow {
   modules: EnabledModules
   is_active: boolean
   sort_order: number
+  /**
+   * Sector modules the plan includes for free (migration 090; 0 before).
+   * The account's business type picks which one; any other sector module
+   * is a paid add-on.
+   */
+  sector_modules_included?: number
+}
+
+/**
+ * An add-on sold on top of any plan (migration 090, Super admin → Planes →
+ * Módulos adicionales): the modules it switches on and its monthly price.
+ */
+export interface PlanAddon {
+  id: string
+  name: string
+  description: string | null
+  modules: ModuleKey[]
+  price: number
+  currency: string
+  /** A business-specific module (clinic, restaurant…): a plan may include one. */
+  is_sector: boolean
+  is_active: boolean
+  show_on_website: boolean
+  sort_order: number
 }
 
 /**
@@ -93,6 +117,11 @@ export interface AccountExtra {
   expires_at: string | null
   note: string | null
   created_at: string
+  /** The catalog add-on it came from (migration 090). */
+  addon_id?: string | null
+  /** What the client pays for it each month while it is active; null = not billed. */
+  price?: number | null
+  currency?: string | null
 }
 
 /** Stored status. Expiry turns into past_due/suspended in planState(). */
