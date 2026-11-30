@@ -4307,7 +4307,7 @@
     "billingExtra": "Extra",
     "billingTotal": "Total",
     "addonsTitle": "Módulos adicionales",
-    "addonsHint": "Agrégalos a tu plan cuando los necesites; se suman a tu pago mensual.",
+    "addonsHint": "Pídelos cuando los necesites y te enviamos su cotización.",
     "addonRequest": "Solicitar"
   },
   "Assignment": {
@@ -4874,6 +4874,7 @@
     "descriptionPaid": "Crea tu cuenta y activamos tu plan al confirmar el pago.",
     "planNotePaid": "Este plan no incluye días gratis: creamos tu cuenta y la activamos al confirmar el pago.",
     "priceLabel": "Valor estimado",
+    "quoted": "A cotizar",
     "trialLabel": "Prueba gratis",
     "trialDays": "{days} días gratis",
     "changePlan": "Cambiar de plan",

@@ -4307,7 +4307,7 @@
     "billingExtra": "Extra",
     "billingTotal": "Total",
     "addonsTitle": "Add-on modules",
-    "addonsHint": "Add them to your plan when you need them; they add to your monthly payment.",
+    "addonsHint": "Ask for them when you need them and we'll send you a quote.",
     "addonRequest": "Request"
   },
   "Assignment": {
@@ -4874,6 +4874,7 @@
     "descriptionPaid": "Create your account and we activate your plan once the payment is confirmed.",
     "planNotePaid": "This plan has no free days: we create your account and activate it once the payment is confirmed.",
     "priceLabel": "Estimated price",
+    "quoted": "Quoted",
     "trialLabel": "Free trial",
     "trialDays": "{days} free days",
     "changePlan": "Change plan",

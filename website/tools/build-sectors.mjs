@@ -456,7 +456,7 @@ const script = `<script>
 function page(s) {
   const others = SECTORS.filter((o) => o.slug !== s.slug)
   const modules = s.modules.length
-    ? `<ul class="checks">${s.modules.map((m) => `<li><span><b>${m.name}</b> (+$29/mes): ${esc(m.text)}</span></li>`).join('')}</ul>`
+    ? `<ul class="checks">${s.modules.map((m) => `<li><span><b>${m.name}</b> (módulo adicional): ${esc(m.text)}</span></li>`).join('')}</ul>`
     : `<p>No necesitas módulos extra: el agente, el catálogo, la agenda y los embudos ya cubren tu negocio.</p>`
   return `<!doctype html>
 <html lang="es">
@@ -532,7 +532,7 @@ ${header}
         <span class="eyebrow">Plan recomendado</span>
         <span class="plan-name">${esc(s.plan[0])}</span>
         <p>${esc(s.plan[1])}</p>
-        <a class="btn btn-ghost" href="../index.html#precios" style="width: fit-content">Ver precios</a>
+        <a class="btn btn-ghost" href="../index.html#demo" style="width: fit-content">Cotizar</a>
       </div>
       <div>
         <span class="eyebrow">Módulos para tu sector</span>

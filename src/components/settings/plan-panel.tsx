@@ -91,12 +91,14 @@ export function PlanPanel() {
               <p className="text-sm text-muted-foreground">{info.plan.description}</p>
             ) : null}
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-              <span className="text-foreground">
-                {t("pricePer", {
-                  price: money(info.plan.price, info.plan.currency),
-                  interval: t(`interval.${info.plan.billing_interval}`),
-                })}
-              </span>
+              {typeof info.plan.price === "number" ? (
+                <span className="text-foreground">
+                  {t("pricePer", {
+                    price: money(info.plan.price, info.plan.currency ?? "USD"),
+                    interval: t(`interval.${info.plan.billing_interval}`),
+                  })}
+                </span>
+              ) : null}
               {info.expires_at ? (
                 <span className="text-muted-foreground">
                   {info.state === "trial"
@@ -205,9 +207,11 @@ export function PlanPanel() {
                         <PackagePlus className="size-4 text-primary" />
                         {a.name}
                       </span>
-                      <span className="text-sm tabular-nums text-foreground">
-                        {t("pricePer", { price: money(a.price, a.currency), interval: t("interval.month") })}
-                      </span>
+                      {typeof a.price === "number" ? (
+                        <span className="text-sm tabular-nums text-foreground">
+                          {t("pricePer", { price: money(a.price, a.currency ?? "USD"), interval: t("interval.month") })}
+                        </span>
+                      ) : null}
                     </div>
                     {a.description ? (
                       <p className="text-xs text-muted-foreground">{a.description}</p>

@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { isMissingSchema } from '@/lib/plans/server'
-import { TRIAL_DAYS } from '@/lib/plans/types'
+import { PUBLISH_PRICES, TRIAL_DAYS } from '@/lib/plans/types'
 
 import type { SignupPlan } from './signup-plans'
 
@@ -76,5 +76,9 @@ export async function loadSignupPlans(db: SupabaseClient): Promise<SignupPlan[]>
     console.error('[signup] plans load failed:', error.message)
     return []
   }
-  return (data ?? []) as SignupPlan[]
+  const plans = (data ?? []) as SignupPlan[]
+  // Quote mode: the visitor never gets a price (PUBLISH_PRICES).
+  return PUBLISH_PRICES
+    ? plans
+    : plans.map(({ id, name, billing_interval }) => ({ id, name, billing_interval }))
 }

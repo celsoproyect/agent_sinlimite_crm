@@ -5,8 +5,9 @@
 export interface SignupPlan {
   id: string
   name: string
-  price: number
-  currency: string
+  /** Absent while prices are hidden (PUBLISH_PRICES): the plan is quoted. */
+  price?: number
+  currency?: string
   billing_interval: string
 }
 

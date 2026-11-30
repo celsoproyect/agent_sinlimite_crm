@@ -7,6 +7,7 @@ import {
   normalizePlanWebsite,
   toPublicPlan,
   websitePlans,
+  withoutPrices,
   type WebsitePlanRow,
 } from './public'
 
@@ -134,5 +135,25 @@ describe('parsePlanWebsiteInput', () => {
       contact_sales: false,
       show_on_website: true,
     })
+  })
+})
+
+describe('withoutPrices', () => {
+  it('drops the price and currency of every plan and add-on, keeping the rest', () => {
+    const body = {
+      plans: [{ id: 'p', name: 'Inicial', description: null, price: 49, currency: 'USD', billing_interval: 'month' as const,
+        limits: { ai_replies_month: 1, max_users: 1, max_contacts: 1, broadcasts_month: 1, max_kb_documents: 1 },
+        featured: false, contact_sales: false, features_heading: 'Incluye', features: [], modules: [], sector_modules_included: 0 }],
+      addons: [{ id: 'a', name: 'Eventos', description: null, price: 29, currency: 'USD', is_sector: true, modules: [] }],
+      migrated: true,
+    }
+    const out = withoutPrices(body)
+    expect(out.plans[0]).not.toHaveProperty('price')
+    expect(out.plans[0]).not.toHaveProperty('currency')
+    expect(out.plans[0].name).toBe('Inicial')
+    expect(out.addons[0]).not.toHaveProperty('price')
+    expect(out.addons[0].is_sector).toBe(true)
+    expect(out.migrated).toBe(true)
+    expect(body.plans[0].price).toBe(49)
   })
 })

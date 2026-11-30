@@ -8,7 +8,8 @@
 // - no plan ("Prueba gratis 14 días"): the default plan with its free
 //   days; the plan card shows it, nothing to pick.
 // - a plan picked on the website ("Contratar plan"): no free days; the
-//   card shows its price and the plan can still be switched. The account
+//   card shows its price ("A cotizar" while prices are hidden,
+//   PUBLISH_PRICES) and the plan can still be switched. The account
 //   waits for its payment (pending payment) until the gateway exists.
 // The page around it is SignupShell.
 
@@ -58,8 +59,12 @@ const ERROR_KEY: Record<string, string> = {
   email_rate_limited: "errEmailRateLimited",
 };
 
-/** "$49 USD", "$1,195 DOP": the symbol plus the code, as on the website. */
-function planPrice(plan: SignupPlan): string {
+/**
+ * "$49 USD", "$1,195 DOP": the symbol plus the code, as on the website.
+ * null while prices are hidden (the server sends none: PUBLISH_PRICES).
+ */
+function planPrice(plan: SignupPlan): string | null {
+  if (typeof plan.price !== "number") return null;
   const currency = (plan.currency || "USD").toUpperCase();
   try {
     const amount = new Intl.NumberFormat("en-US", {
@@ -75,7 +80,9 @@ function planPrice(plan: SignupPlan): string {
 }
 
 function planLabel(plan: SignupPlan, t: (key: string, values: { price: string }) => string): string {
-  return `${plan.name} · ${t(plan.billing_interval === "year" ? "perYear" : "perMonth", { price: planPrice(plan) })}`;
+  const price = planPrice(plan);
+  if (!price) return plan.name;
+  return `${plan.name} · ${t(plan.billing_interval === "year" ? "perYear" : "perMonth", { price })}`;
 }
 
 export function PublicSignupForm({
@@ -249,9 +256,11 @@ export function PublicSignupForm({
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">{paid ? t("priceLabel") : t("trialLabel")}</p>
                     <p className="text-lg font-bold text-primary sm:text-xl">
-                      {paid
-                        ? t(shownPlan.billing_interval === "year" ? "perYear" : "perMonth", { price: planPrice(shownPlan) })
-                        : t("trialDays", { days: trialDays })}
+                      {!paid
+                        ? t("trialDays", { days: trialDays })
+                        : planPrice(shownPlan)
+                          ? t(shownPlan.billing_interval === "year" ? "perYear" : "perMonth", { price: planPrice(shownPlan) ?? "" })
+                          : t("quoted")}
                     </p>
                   </div>
                 </div>

@@ -9,6 +9,7 @@
 // Since 090 it also answers the active add-ons marked for the website
 // ("Restaurante +$29/mes") and each plan's included sector modules; before
 // 090 `addons` is [] and the website keeps its hand-written add-on cards.
+// While PUBLISH_PRICES is false nothing here carries a price.
 // Kept in memory for a minute: every page view of the website asks.
 // ============================================================
 
@@ -26,10 +27,12 @@ import {
   normalizePlanWebsite,
   websiteAddons,
   websitePlans,
+  withoutPrices,
   type PublicAddon,
   type PublicPlan,
 } from '@/lib/plans/public'
 import { ADDON_COLUMNS, normalizeAddon } from '@/lib/plans/addons'
+import { PUBLISH_PRICES } from '@/lib/plans/types'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -64,7 +67,9 @@ async function loadPublicPlans(): Promise<PublicBody> {
     ...normalizePlan(row),
     ...normalizePlanWebsite(row),
   }))
-  return { plans: websitePlans(rows), addons: await loadPublicAddons(db), migrated: true }
+  const body = { plans: websitePlans(rows), addons: await loadPublicAddons(db), migrated: true }
+  // Quote mode: the cards go out without prices (PUBLISH_PRICES).
+  return PUBLISH_PRICES ? body : withoutPrices(body)
 }
 
 /** Add-ons for the website; [] before 090 or on any error (never fatal). */

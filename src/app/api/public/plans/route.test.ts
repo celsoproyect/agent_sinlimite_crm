@@ -63,7 +63,10 @@ describe('GET /api/public/plans', () => {
     const body = await res.json()
     expect(body.migrated).toBe(true)
     expect(body.plans).toHaveLength(1)
-    expect(body.plans[0]).toMatchObject({ id: 'p1', price: 49, featured: true, features: ['Uno'] })
+    expect(body.plans[0]).toMatchObject({ id: 'p1', featured: true, features: ['Uno'] })
+    // Quote mode (PUBLISH_PRICES = false): no price leaves the server.
+    expect(body.plans[0]).not.toHaveProperty('price')
+    expect(body.plans[0]).not.toHaveProperty('currency')
     expect(select.mock.calls[0][1]).toContain('show_on_website')
     expect(select.mock.calls[0][1]).toContain('sector_modules_included')
     expect(body.plans[0].sector_modules_included).toBe(0)
@@ -95,7 +98,8 @@ describe('GET /api/public/plans', () => {
     const body = await (await GET()).json()
     expect(body.plans[0].sector_modules_included).toBe(1)
     expect(body.addons.map((a: { name: string }) => a.name)).toEqual(['Restaurante', 'Eventos'])
-    expect(body.addons[1]).toMatchObject({ price: 29, modules: ['events'], is_sector: true })
+    expect(body.addons[1]).toMatchObject({ modules: ['events'], is_sector: true })
+    expect(body.addons[1]).not.toHaveProperty('price')
   })
 
   it('keeps answering plans before migration 090', async () => {

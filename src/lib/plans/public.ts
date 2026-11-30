@@ -4,9 +4,10 @@
 // plans show and what the website gets. Only marketing fields go out:
 // no account counts, no ids of anything but the plan itself.
 //
-// The website (website/index.html, section "Precios") draws the cards
-// and the compare table from this, and keeps its hand-written prices
-// when the answer is empty or fails.
+// The website (website/index.html, section "Planes") draws the cards
+// and the compare table from this, and keeps its hand-written cards
+// when the answer is empty or fails. While PUBLISH_PRICES is false the
+// route drops every price (withoutPrices).
 // ============================================================
 
 import { isModuleEnabled, MODULE_KEYS, type ModuleKey } from '@/lib/modules'
@@ -84,8 +85,9 @@ export interface PublicPlan {
   id: string
   name: string
   description: string | null
-  price: number
-  currency: string
+  /** Absent while prices are hidden (PUBLISH_PRICES). */
+  price?: number
+  currency?: string
   billing_interval: BillingInterval
   limits: PlanLimitsRow
   featured: boolean
@@ -103,8 +105,9 @@ export interface PublicAddon {
   id: string
   name: string
   description: string | null
-  price: number
-  currency: string
+  /** Absent while prices are hidden (PUBLISH_PRICES). */
+  price?: number
+  currency?: string
   is_sector: boolean
   modules: ModuleKey[]
 }
@@ -154,6 +157,17 @@ export function toPublicPlan(plan: WebsitePlanRow): PublicPlan {
     modules,
     sector_modules_included: Math.max(0, Number(plan.sector_modules_included ?? 0) || 0),
   }
+}
+
+/** The same plans and add-ons with no price or currency (quote mode). Pure. */
+export function withoutPrices<T extends { plans: PublicPlan[]; addons: PublicAddon[] }>(body: T): T {
+  const strip = <R extends { price?: number; currency?: string }>(row: R): R => {
+    const copy = { ...row }
+    delete copy.price
+    delete copy.currency
+    return copy
+  }
+  return { ...body, plans: body.plans.map(strip), addons: body.addons.map(strip) }
 }
 
 /** Active plans marked for the website, in the Super admin order. */

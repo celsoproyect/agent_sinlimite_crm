@@ -11,8 +11,9 @@ export interface AccountPlanInfo {
   plan: {
     name: string;
     description: string | null;
-    price: number;
-    currency: string;
+    /** Absent while prices are hidden (PUBLISH_PRICES). */
+    price?: number;
+    currency?: string;
     billing_interval: "month" | "year";
   } | null;
   status: "trial" | "active" | "suspended";
@@ -35,15 +36,15 @@ export interface AccountPlanInfo {
     currency?: string | null;
   }[];
   upgrade_url: string;
-  /** Plan + priced extras (migration 090). */
-  billing?: AccountBilling;
+  /** Plan + priced extras (migration 090); null while prices are hidden. */
+  billing?: AccountBilling | null;
   /** Add-ons the account can still ask for, each with a WhatsApp link. */
   available_addons?: {
     id: string;
     name: string;
     description: string | null;
-    price: number;
-    currency: string;
+    price?: number;
+    currency?: string;
     request_url: string;
   }[];
 }

@@ -6,6 +6,8 @@
 // extras, the WhatsApp link to upgrade, what the client pays each month
 // (plan + priced extras, migration 090) and the add-ons it can still ask
 // for (active catalog add-ons whose modules it doesn't have yet).
+// While PUBLISH_PRICES is false (plans are quoted per client) it answers
+// no price at all: no plan or add-on price and no bill.
 // ============================================================
 
 import { NextResponse } from 'next/server'
@@ -16,7 +18,7 @@ import { addonRequestText } from '@/lib/plans/addons'
 import { accountBilling } from '@/lib/plans/billing'
 import { activeExtras } from '@/lib/plans/limits'
 import { loadAddons, loadPlanSnapshot, loadUsage } from '@/lib/plans/server'
-import { SALES_WHATSAPP, upgradeUrl } from '@/lib/plans/types'
+import { PUBLISH_PRICES, SALES_WHATSAPP, upgradeUrl } from '@/lib/plans/types'
 import { isModuleEnabled, type EnabledModules } from '@/lib/modules'
 
 export async function GET() {
@@ -56,8 +58,7 @@ export async function GET() {
         ? {
             name: plan.name,
             description: plan.description,
-            price: plan.price,
-            currency: plan.currency,
+            ...(PUBLISH_PRICES ? { price: plan.price, currency: plan.currency } : {}),
             billing_interval: plan.billing_interval,
           }
         : null,
@@ -77,17 +78,15 @@ export async function GET() {
         module_key: e.module_key,
         expires_at: e.expires_at,
         addon_name: e.addon_id ? (addonName.get(e.addon_id) ?? null) : null,
-        price: e.price ?? null,
-        currency: e.currency ?? null,
+        ...(PUBLISH_PRICES ? { price: e.price ?? null, currency: e.currency ?? null } : {}),
       })),
       upgrade_url: upgradeUrl(snapshot.accountName, plan?.name ?? null),
-      billing: accountBilling(plan, snapshot.extras, addons),
+      billing: PUBLISH_PRICES ? accountBilling(plan, snapshot.extras, addons) : null,
       available_addons: available.map((a) => ({
         id: a.id,
         name: a.name,
         description: a.description,
-        price: a.price,
-        currency: a.currency,
+        ...(PUBLISH_PRICES ? { price: a.price, currency: a.currency } : {}),
         request_url: `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(
           addonRequestText(snapshot.accountName, a.name),
         )}`,

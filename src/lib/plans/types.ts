@@ -146,6 +146,15 @@ export const EXPIRING_DAYS = 5
 /** Days a new trial lasts when the super admin picks "Prueba". */
 export const TRIAL_DAYS = 14
 
+/**
+ * Plans are quoted per client (implementation + monthly fee), not sold
+ * from a price list (owner, 2026-11-30). While false, no price leaves the
+ * server except to super admins: GET /api/public/plans, the public signup
+ * and the client's Mi plan answer without prices. The website has its own
+ * switch (SHOW_PRICES in website/index.html): flip both together.
+ */
+export const PUBLISH_PRICES = false
+
 /** The business WhatsApp line (same as the website's trial buttons). */
 export const SALES_WHATSAPP = '18298059191'
 

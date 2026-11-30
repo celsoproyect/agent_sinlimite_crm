@@ -428,6 +428,7 @@ span.product-img { aspect-ratio: 220 / 120; }
 /* Pricing */
 .pricing { background: var(--bg-2); }
 .period { display: inline-flex; max-width: 100%; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 30px; }
+.period[hidden] { display: none; }
 .period button {
   min-height: 44px; border: 0; background: transparent; color: var(--ink-2); padding: 9px 14px; border-radius: 999px;
   font: 600 14px/1 var(--body); cursor: pointer; display: inline-flex; gap: 6px; align-items: center;
@@ -560,7 +561,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
       <a href="#que-hace">Qué hace</a>
       <a href="#sectores">Sectores</a>
       <a href="#funciones">Funciones</a>
-      <a href="#precios">Precios</a>
+      <a href="#precios">Planes</a>
       <a href="#preguntas">Preguntas</a>
       <a class="menu-login" href="https://app.crm.agentesinlimite.com/login">Entrar</a>
     </nav>
@@ -931,16 +932,51 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
   </div>
 </section>
 
+<!-- ==================== PRIVACY ==================== -->
+<!-- Every claim here is backed by privacidad.html (sections 4, 7, 8 and 9):
+     change both together. -->
+<section id="privacidad">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Privacidad</span>
+      <h2>Las conversaciones de tus clientes son tuyas. De nadie más.</h2>
+      <p class="lede">Tu agente aprende de tu negocio, no de los demás, y lo que hablan tus clientes no se comparte con nadie.</p>
+    </div>
+    <div class="bento">
+      <article class="feat span3">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <h3>Tu agente es solo tuyo</h3>
+        <p>Aprende de tu catálogo, tus documentos y tus reglas. Las conversaciones de tu negocio nunca se usan para dar servicio a otro negocio ni para publicidad. No hay aprendizaje compartido entre clientes.</p>
+      </article>
+      <article class="feat span3">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4v1a4 4 0 0 0-3 6 4 4 0 0 0 3 6h1a3 3 0 0 0 6 0h1a4 4 0 0 0 3-6 4 4 0 0 0-3-6V6a4 4 0 0 0-4-4Z"/><path d="M4 4l16 16"/></svg></span>
+        <h3>La IA no se entrena con tus datos</h3>
+        <p>Usamos las API empresariales de OpenAI y Anthropic, cuyas condiciones no permiten usar tus datos para entrenar sus modelos. Reciben solo el texto necesario para cada respuesta.</p>
+      </article>
+      <article class="feat span3">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+        <h3>Cada cuenta, separada y protegida</h3>
+        <p>Cada negocio ve solo sus datos, con acceso por cuenta y por rol. Todo viaja cifrado (HTTPS) y las credenciales de tus canales se guardan cifradas.</p>
+      </article>
+      <article class="feat span3">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/><path d="M10 11v5M14 11v5"/></svg></span>
+        <h3>Tú decides</h3>
+        <p>No vendemos datos. Puedes desconectar un canal cuando quieras y pedir acceso, corrección o eliminación de tus datos. Lo explicamos sin letra pequeña en nuestra <a href="privacidad.html">política de privacidad</a>.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
 <!-- ==================== PRICING ==================== -->
 <section class="pricing" id="precios">
   <div class="wrap">
     <div class="section-head">
-      <span class="eyebrow">Precios</span>
-      <h2>Planes claros, en dólares, sin contrato forzoso</h2>
-      <p class="lede">Paga por mes o ahorra pagando por adelantado. ¿Quieres probar primero? Usa la prueba gratis de 14 días.</p>
+      <span class="eyebrow">Planes</span>
+      <h2>Un plan a la medida de tu negocio</h2>
+      <p class="lede">Cada negocio es distinto. Te preparamos una cotización con la implementación y la mensualidad según tus canales, tu volumen de mensajes y los módulos que necesitas. ¿Quieres probar primero? Usa la prueba gratis de 14 días.</p>
     </div>
 
-    <div class="period" role="group" aria-label="Período de pago">
+    <div class="period" role="group" aria-label="Período de pago" hidden>
       <button type="button" data-months="1" data-discount="0" aria-pressed="true">Mensual</button>
       <button type="button" data-months="3" data-discount="5" aria-pressed="false">3 meses <small>-5%</small></button>
       <button type="button" data-months="6" data-discount="10" aria-pressed="false">6 meses <small>-10%</small></button>
@@ -953,9 +989,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
           <h3>Inicial</h3>
           <p class="for">Para atender y vender por WhatsApp con IA.</p>
         </div>
-        <div class="price"><b data-base="49">$49</b><span>USD / mes</span></div>
-        <p class="billed" data-billed></p>
-        <a class="btn btn-ghost" href="https://app.crm.agentesinlimite.com/signup?plan=5ce67c6a-6660-40d7-a69c-3facd86776c3" data-signup="5ce67c6a-6660-40d7-a69c-3facd86776c3">Contratar plan</a>
+        <a class="btn btn-ghost" href="#demo" data-quote="Inicial">Cotizar</a>
         <span class="group">Incluye</span>
         <ul class="checks">
           <li><b>1,500</b> respuestas de IA al mes</li>
@@ -980,9 +1014,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
           <h3>Profesional</h3>
           <p class="for">Para negocios que además agendan y dan seguimiento.</p>
         </div>
-        <div class="price"><b data-base="99">$99</b><span>USD / mes</span></div>
-        <p class="billed" data-billed></p>
-        <a class="btn btn-primary" href="https://app.crm.agentesinlimite.com/signup?plan=156c7b6b-8366-4ba7-950c-6fcf03226fa7" data-signup="156c7b6b-8366-4ba7-950c-6fcf03226fa7">Contratar plan</a>
+        <a class="btn btn-primary" href="#demo" data-quote="Profesional">Cotizar</a>
         <span class="group">Todo lo de Inicial, más</span>
         <ul class="checks">
           <li><b>4,000</b> respuestas de IA al mes</li>
@@ -1004,9 +1036,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
           <h3>Negocio</h3>
           <p class="for">Para equipos grandes o varias sucursales. Incluye un módulo de sector y configuración asistida.</p>
         </div>
-        <div class="price"><b data-base="199">$199</b><span>USD / mes</span></div>
-        <p class="billed" data-billed></p>
-        <a class="btn btn-ghost" href="#demo">Hablar con ventas</a>
+        <a class="btn btn-ghost" href="#demo" data-quote="Negocio">Cotizar</a>
         <span class="group">Todo lo de Profesional, más</span>
         <ul class="checks">
           <li><b>10,000</b> respuestas de IA al mes</li>
@@ -1023,17 +1053,17 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     <div class="addons">
       <div>
         <h3>Módulos de sector</h3>
-        <p>Funciones especiales por sector. Súmalos a cualquier plan y actívalos o desactívalos cuando quieras.</p>
+        <p>Funciones especiales por sector. Súmalos a cualquier plan; los incluimos en tu cotización.</p>
       </div>
       <div class="addon-list">
-        <div class="addon"><b>Profesionales <span data-addon="29">+$29</span></b><p>Agenda por profesional, especialidades, servicios con duración, seguros y ausencias. Para clínicas, salones, spa y fisioterapia.</p></div>
-        <div class="addon"><b>Restaurante <span data-addon="29">+$29</span></b><p>Mesas, unión de mesas, lista de espera, pre-orden y no-shows.</p></div>
-        <div class="addon"><b>Eventos <span data-addon="29">+$29</span></b><p>Salones, cotizaciones, depósito y embudo del evento.</p></div>
+        <div class="addon"><b>Profesionales</b><p>Agenda por profesional, especialidades, servicios con duración, seguros y ausencias. Para clínicas, salones, spa y fisioterapia.</p></div>
+        <div class="addon"><b>Restaurante</b><p>Mesas, unión de mesas, lista de espera, pre-orden y no-shows.</p></div>
+        <div class="addon"><b>Eventos</b><p>Salones, cotizaciones, depósito y embudo del evento.</p></div>
       </div>
     </div>
 
     <div class="price-notes">
-      <span>Precios en USD por mes, sin impuestos.</span>
+      <span>La cotización incluye la implementación (tu agente, tu catálogo y tu WhatsApp listos) y la mensualidad.</span>
       <span>Las tarifas de conversación de Meta (WhatsApp) se pagan aparte, directo a Meta.</span>
       <span>Puedes cambiar de plan o cancelar cuando quieras.</span>
     </div>
@@ -1069,7 +1099,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
             <tr class="group-row"><th colspan="4">Control</th></tr>
             <tr data-module="ai_messages" data-yes="Completos" data-no="Básicos"><th scope="row">Reportes</th><td>Básicos</td><td class="yes">Completos</td><td class="yes">Completos</td></tr>
             <tr data-module="telegram"><th scope="row">Asistente en Telegram y resumen semanal</th><td class="no">—</td><td class="yes">Sí</td><td class="yes">Sí</td></tr>
-            <tr data-sector data-default="+$29"><th scope="row">Módulo de sector</th><td>+$29</td><td>+$29</td><td class="yes">1 incluido</td></tr>
+            <tr data-sector data-default="Opcional"><th scope="row">Módulo de sector</th><td>Opcional</td><td>Opcional</td><td class="yes">1 incluido</td></tr>
             <tr><th scope="row">Configuración asistida</th><td class="no">—</td><td class="no">—</td><td class="yes">Sí</td></tr>
           </tbody>
         </table>
@@ -1112,6 +1142,10 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         <p>Lo pide por WhatsApp. El agente busca su cita con su teléfono y su código, le ofrece otros horarios libres y la mueve, o la cancela.</p>
       </details>
       <details>
+        <summary>¿Cuánto cuesta?</summary>
+        <p>Depende de tu negocio. Cotizamos la implementación (configurar tu agente, cargar tu catálogo y conectar tu WhatsApp) y una mensualidad según tus canales, tu volumen de mensajes y los módulos de tu sector. <a href="#demo">Pide tu cotización</a> sin compromiso, o prueba 14 días gratis.</p>
+      </details>
+      <details>
         <summary>¿El costo de WhatsApp está incluido?</summary>
         <p>No. Meta cobra sus propias tarifas por algunas conversaciones de WhatsApp, y se pagan directamente a Meta. Las respuestas a clientes que te escriben primero suelen ser gratis dentro de las 24 horas.</p>
       </details>
@@ -1121,8 +1155,8 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         <p>Hoy atiende WhatsApp y el chat de tu página web. Instagram, Messenger y email están en camino: cuando lleguen, el mismo agente atenderá todos tus canales desde la misma bandeja.</p>
       </details>
       <details>
-        <summary>¿Mis datos están seguros?</summary>
-        <p>Tus conversaciones y contactos son tuyos. No vendemos datos ni los usamos para otros fines. Lee nuestra <a href="privacidad.html">política de privacidad</a>.</p>
+        <summary>¿Usan mis conversaciones para entrenar la IA?</summary>
+        <p>No. Tus conversaciones y contactos son tuyos: no los vendemos, no los usamos para dar servicio a otro negocio y los proveedores de IA que usamos (OpenAI o Anthropic, por sus API empresariales) no los usan para entrenar sus modelos. Lee nuestra <a href="privacidad.html">política de privacidad</a>.</p>
       </details>
     </div>
   </div>
@@ -1134,13 +1168,14 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     <div class="cta-box">
       <div>
         <h2>Esta noche, que conteste tu agente.</h2>
-        <p>Pruébalo 14 días gratis o pide una demo y te enseñamos cómo atendería, vendería y agendaría en tu negocio.</p>
+        <p>Pide tu cotización y te enseñamos cómo atendería, vendería y agendaría en tu negocio. O pruébalo 14 días gratis.</p>
         <div class="hero-ctas" style="margin-top: 26px">
           <a class="btn btn-primary" href="https://app.crm.agentesinlimite.com/signup">Crear mi cuenta gratis</a>
         </div>
       </div>
             <form class="demo-form" id="demoForm">
-        <h3>Solicita tu consulta gratuita</h3>
+        <h3>Solicita tu cotización</h3>
+        <input type="hidden" name="plan" value="">
         <div class="row">
           <label>Nombre completo<input name="full_name" required autocomplete="name" placeholder="Tu nombre"></label>
           <label>Email<input name="email" type="email" required autocomplete="email" placeholder="tu@email.com"></label>
@@ -1202,7 +1237,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
         <ul>
           <li><a href="#como-funciona">Cómo funciona</a></li>
           <li><a href="#funciones">Funciones</a></li>
-          <li><a href="#precios">Precios</a></li>
+          <li><a href="#precios">Planes</a></li>
         </ul>
       </div>
       <div>
@@ -1311,14 +1346,31 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     });
   });
 
+  // Prices are quoted, not listed (owner, 2026-11-30): the cards say
+  // "Cotizar" and open the form at #demo. true = show prices, the period
+  // toggle and "Contratar plan" (signup) again, from the app's plans.
+  var SHOW_PRICES = false;
+  var periodBox = document.querySelector('.period');
+  if (SHOW_PRICES && periodBox) periodBox.hidden = false;
+
+  // "Cotizar" remembers the plan for the form (hidden field + message).
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-quote]');
+    if (!a) return;
+    var form = document.getElementById('demoForm');
+    if (form && form.elements.plan) form.elements.plan.value = a.getAttribute('data-quote');
+  });
+
   // Pricing period: monthly-equivalent price and the total billed.
   var periodBtns = document.querySelectorAll('.period button');
   function applyPeriod(b) {
+    if (!SHOW_PRICES || !b) return;
     var months = +b.getAttribute('data-months');
     var off = +b.getAttribute('data-discount') / 100;
     periodBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
     document.querySelectorAll('.plan').forEach(function (plan) {
       var priceEl = plan.querySelector('[data-base]');
+      if (!priceEl) return;
       var sym = priceEl.getAttribute('data-symbol') || '$';
       var billed = plan.querySelector('[data-billed]');
       // A yearly plan already has its own price: no period discount.
@@ -1366,13 +1418,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     }
     return null;
   }
-  function planCard(p) {
-    var card = node('article', p.featured ? 'plan featured' : 'plan');
-    if (p.featured) card.appendChild(node('span', 'tag', 'El más elegido'));
-    var head = node('div');
-    head.appendChild(node('h3', null, p.name));
-    if (p.description) head.appendChild(node('p', 'for', p.description));
-    card.appendChild(head);
+  function appendPrice(card, p) {
     var price = node('div', 'price');
     var b = node('b');
     b.setAttribute('data-base', String(p.price));
@@ -1384,8 +1430,21 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     var billed = node('p', 'billed');
     billed.setAttribute('data-billed', '');
     card.appendChild(billed);
+  }
+  function planCard(p) {
+    var card = node('article', p.featured ? 'plan featured' : 'plan');
+    if (p.featured) card.appendChild(node('span', 'tag', 'El más elegido'));
+    var head = node('div');
+    head.appendChild(node('h3', null, p.name));
+    if (p.description) head.appendChild(node('p', 'for', p.description));
+    card.appendChild(head);
+    if (SHOW_PRICES) appendPrice(card, p);
     var btn;
-    if (p.contact_sales) {
+    if (!SHOW_PRICES) {
+      btn = node('a', p.featured ? 'btn btn-primary' : 'btn btn-ghost', 'Cotizar');
+      btn.href = '#demo';
+      btn.setAttribute('data-quote', p.name);
+    } else if (p.contact_sales) {
       btn = node('a', 'btn btn-ghost', 'Hablar con ventas');
       btn.href = '#demo';
     } else {
@@ -1423,8 +1482,8 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     while (list.firstChild) list.removeChild(list.firstChild);
     addons.forEach(function (a) {
       var card = node('div', 'addon');
-      var b = node('b', null, a.name + ' ');
-      b.appendChild(addonPrice(a));
+      var b = node('b', null, SHOW_PRICES ? a.name + ' ' : a.name);
+      if (SHOW_PRICES) b.appendChild(addonPrice(a));
       card.appendChild(b);
       if (a.description) card.appendChild(node('p', null, a.description));
       list.appendChild(card);
@@ -1433,7 +1492,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     var title = document.querySelector('.addons h3');
     if (title && !allSector) title.textContent = 'Módulos adicionales';
     var intro = document.querySelector('.addons > div:first-child p');
-    if (intro && !allSector) intro.textContent = 'Funciones extra para tu negocio. Súmalas a cualquier plan cuando las necesites; se cobran cada mes junto con tu plan.';
+    if (intro && !allSector) intro.textContent = 'Funciones extra para tu negocio. Súmalas a cualquier plan cuando las necesites; ' + (SHOW_PRICES ? 'se cobran cada mes junto con tu plan.' : 'las incluimos en tu cotización.');
   }
   // "Módulo de sector" row: "N incluido(s)" when the plan includes one,
   // else the cheapest sector add-on. Only with the 090 data (add-ons).
@@ -1442,6 +1501,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     if (n > 0) return yesCell(n === 1 ? '1 incluido' : n + ' incluidos');
     var sector = addons.filter(function (a) { return a.is_sector; });
     if (!sector.length) return noCell();
+    if (!SHOW_PRICES) return node('td', null, 'Opcional');
     var cheapest = sector.reduce(function (m, a) { return +a.price < +m.price ? a : m; });
     var td = node('td');
     td.appendChild(addonPrice(cheapest));
@@ -1495,6 +1555,12 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
   function renderPlans(plans, addons) {
     var grid = document.querySelector('.plans');
     if (!grid) return;
+    // The app hides prices too (PUBLISH_PRICES in src/lib/plans/types.ts):
+    // without them the cards stay in quote mode even if SHOW_PRICES is on.
+    if (SHOW_PRICES && plans.some(function (p) { return typeof p.price !== 'number'; })) {
+      SHOW_PRICES = false;
+      if (periodBox) periodBox.hidden = true;
+    }
     var cards = plans.map(planCard);
     while (grid.firstChild) grid.removeChild(grid.firstChild);
     cards.forEach(function (c) { grid.appendChild(c); });
@@ -1527,7 +1593,8 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
     e.preventDefault();
     var f = e.target.elements;
     var v = function (k) { return f[k].value.trim(); };
-    var text = 'Hola, quiero una consulta gratuita de Agentes Sin Límite.\n' +
+    var text = 'Hola, quiero una cotización de Agentes Sin Límite.\n' +
+      (v('plan') ? 'Plan de interés: ' + v('plan') + '\n' : '') +
       'Nombre: ' + v('full_name') + '\n' +
       'Email: ' + v('email') + '\n' +
       'Empresa: ' + v('company') + '\n' +
@@ -1551,6 +1618,7 @@ footer { padding-block: clamp(40px, 5vw + 16px, 56px) calc(40px + env(safe-area-
           phone: v('phone'),
           employee_count: v('employee_count'),
           service: v('service'),
+          plan: v('plan'),
           message: v('message'),
           source_url: window.location.href
         })
