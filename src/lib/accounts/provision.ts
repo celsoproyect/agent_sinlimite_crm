@@ -8,6 +8,10 @@
 // onboarding wizard pending and writes the plan's modules. If any step
 // fails, the user and its account are deleted, so a half-made account
 // never stays behind.
+//
+// Last, the business type's agent template becomes the agent's prompt
+// (module `agent_templates`), so the agent is preconfigured from the
+// start. Best-effort: it never fails the provisioning.
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -16,6 +20,8 @@ import { addDaysISO } from '@/lib/bookings/ranges'
 import { businessToday } from '@/lib/business-timezone'
 import { endOfBusinessDay } from '@/lib/plans/parse'
 import { clearPlanCache, isMissingSchema, syncAccountModules } from '@/lib/plans/server'
+import { accountModuleEnabled } from '@/lib/modules-server'
+import { applyAgentTemplate } from '@/lib/onboarding/apply-template'
 import type { PlanStatus } from '@/lib/plans/types'
 
 import type { BusinessType } from './business-types'
@@ -117,5 +123,22 @@ export async function provisionAccount(
 
   await syncAccountModules(db, accountId)
   clearPlanCache(accountId)
+  await applyTemplateOnCreate(db, accountId, input)
   return { ok: true, accountId }
+}
+
+/** The new account's agent starts from its business type's template. */
+async function applyTemplateOnCreate(db: SupabaseClient, accountId: string, input: ProvisionInput): Promise<void> {
+  try {
+    if (!(await accountModuleEnabled(db, accountId, 'agent_templates'))) return
+    const result = await applyAgentTemplate(db, accountId, {
+      type: input.businessType ?? 'general',
+      businessName: input.accountName,
+      userId: input.userId,
+      mode: 'auto',
+    })
+    if (!result.ok) console.error('[provision] agent template not applied:', result.code)
+  } catch (err) {
+    console.error('[provision] agent template failed:', err)
+  }
 }

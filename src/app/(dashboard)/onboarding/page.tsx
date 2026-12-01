@@ -29,14 +29,14 @@ import { createClient } from "@/lib/supabase/client";
 import { isModuleEnabled } from "@/lib/modules";
 import { BUSINESS_TYPES, type BusinessType } from "@/lib/accounts/business-types";
 import { passwordChangeFlag } from "@/lib/accounts/password-flag";
-import { ONBOARDING_TONES, type OnboardingTone } from "@/lib/onboarding/prompt";
+import type { TemplateAnswers } from "@/lib/onboarding/agent-templates";
+import { OnboardingAgentStep } from "@/components/onboarding/agent-step";
 import { OnboardingWhatsAppStep } from "@/components/onboarding/whatsapp-step";
 import { BusinessHoursSettings } from "@/components/agenda/business-hours-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -57,6 +57,10 @@ interface Status {
   embedded_signup: boolean;
   agent_configured: boolean;
   agent_active: boolean;
+  /** Last template answers (migration 092) or the defaults. */
+  agent_answers?: TemplateAnswers;
+  /** The prompt was written by hand (no template render explains it). */
+  agent_customized?: boolean;
   hours_saved: boolean;
   uses_agenda: boolean;
   /** Server-read temporary-password flag (app_metadata first). */
@@ -242,11 +246,16 @@ export default function OnboardingPage() {
           />
         )}
         {step === "agent" && (
-          <AgentStep
-            status={status}
+          <OnboardingAgentStep
+            key={status.business_type ?? "general"}
+            businessName={status.business_name}
+            businessType={status.business_type}
+            initialAnswers={status.agent_answers}
+            configured={status.agent_configured}
+            customized={status.agent_customized === true}
             busy={busy}
-            onSave={async (answers) => {
-              if (await post({ step: "agent", ...answers })) {
+            onSave={async (answers, autoReply) => {
+              if (await post({ step: "agent", answers, auto_reply: autoReply })) {
                 toast.success(t("agent.saved"));
                 await load();
                 next();
@@ -403,79 +412,6 @@ function BusinessStep({
       <p className="mt-3 text-xs text-muted-foreground">{t(`typeHint.${type}`)}</p>
       <div className="mt-6 flex justify-end">
         <Button disabled={busy || !name.trim()} onClick={() => void onSave(name.trim(), type)}>
-          {busy && <Loader2 className="size-4 animate-spin" />} {t("save")} <ArrowRight className="size-4" />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function AgentStep({
-  status,
-  busy,
-  onSave,
-}: {
-  status: Status;
-  busy: boolean;
-  onSave: (answers: Record<string, unknown>) => Promise<void>;
-}) {
-  const t = useTranslations("Onboarding.agent");
-  const [description, setDescription] = useState("");
-  const [offerings, setOfferings] = useState("");
-  const [location, setLocation] = useState("");
-  const [tone, setTone] = useState<OnboardingTone>("friendly");
-  const [extra, setExtra] = useState("");
-  const [autoReply, setAutoReply] = useState(true);
-
-  return (
-    <div>
-      <StepHead title={t("title")} body={t("body")} />
-      {status.agent_configured && <DoneChip label={t("already")} />}
-      <div className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="ob-desc">{t("description")}</Label>
-          <Textarea id="ob-desc" rows={3} maxLength={1500} placeholder={t("descriptionPh")} value={description} onChange={(e) => setDescription(e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="ob-offer">{t("offerings")}</Label>
-          <Textarea id="ob-offer" rows={4} maxLength={3000} placeholder={t("offeringsPh")} value={offerings} onChange={(e) => setOfferings(e.target.value)} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="ob-loc">{t("location")}</Label>
-            <Input id="ob-loc" maxLength={300} placeholder={t("locationPh")} value={location} onChange={(e) => setLocation(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("tone")}</Label>
-            <Select value={tone} onValueChange={(v) => setTone(v as OnboardingTone)}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ONBOARDING_TONES.map((tn) => (
-                  <SelectItem key={tn} value={tn}>
-                    {t(`tones.${tn}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="ob-extra">{t("extra")}</Label>
-          <Textarea id="ob-extra" rows={2} maxLength={1500} placeholder={t("extraPh")} value={extra} onChange={(e) => setExtra(e.target.value)} />
-        </div>
-        <label className="flex items-start gap-2 text-sm text-muted-foreground">
-          <input type="checkbox" checked={autoReply} onChange={(e) => setAutoReply(e.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" />
-          <span>{t("autoReply")}</span>
-        </label>
-        <p className="text-xs text-muted-foreground">{t("editLater")}</p>
-      </div>
-      <div className="mt-6 flex justify-end">
-        <Button
-          disabled={busy || !description.trim()}
-          onClick={() => void onSave({ description, offerings, location, tone, extra, auto_reply: autoReply })}
-        >
           {busy && <Loader2 className="size-4 animate-spin" />} {t("save")} <ArrowRight className="size-4" />
         </Button>
       </div>

@@ -68,6 +68,10 @@
 // `onboarding` (migration 088, on by default): a new account's owner/admin
 //   is sent from /dashboard to /onboarding (business name and type,
 //   WhatsApp, first agent prompt, hours, team) until they finish or skip.
+// `agent_templates` (migration 092 optional, on by default): every new
+//   account gets its business type's agent prompt automatically (at
+//   creation and when the type changes, while the prompt is untouched),
+//   and Onboarding → Agente de IA fills the template's variables.
 // ============================================================
 
 export const MODULE_KEYS = [
@@ -94,6 +98,7 @@ export const MODULE_KEYS = [
   "facebook_comments",
   "whatsapp_embedded_signup",
   "onboarding",
+  "agent_templates",
   "widget_booking",
   "google_calendar",
   "web_push",

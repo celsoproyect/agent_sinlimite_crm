@@ -202,7 +202,8 @@
     "messengerModule": "Facebook Messenger",
     "facebookCommentsModule": "Facebook: respuestas a comentarios",
     "whatsappEmbeddedSignupModule": "WhatsApp: conexión de clientes (Embedded Signup)",
-    "onboardingModule": "Asistente de inicio para clientes nuevos"
+    "onboardingModule": "Asistente de inicio para clientes nuevos",
+    "agentTemplatesModule": "Plantilla de agente automática por tipo de negocio"
   },
   "Push": {
     "title": "Notificaciones en este dispositivo",
@@ -1421,7 +1422,8 @@
       "disconnected": "WhatsApp desconectado.",
       "errors": {
         "unknown": "Algo salió mal. Inténtalo otra vez."
-      }
+      },
+      "configureAgent": "Configurar mi agente"
     }
   },
   "Pipelines": {
@@ -4940,25 +4942,185 @@
     },
     "agent": {
       "title": "Tu agente de IA",
-      "body": "Respóndenos esto y escribimos las instrucciones de tu agente.",
-      "already": "Tu agente ya tiene instrucciones. Si guardas aquí, se reemplazan.",
-      "description": "¿Qué hace tu negocio?",
-      "descriptionPh": "Ej.: Somos una barbería en Santiago con 10 años de experiencia…",
-      "offerings": "Productos o servicios principales (uno por línea)",
-      "offeringsPh": "Corte de cabello – RD$500\nBarba – RD$300",
-      "location": "Ubicación",
-      "locationPh": "Ej.: Av. Principal #12, Santo Domingo (o «solo en línea»)",
-      "tone": "Tono",
+      "body": "Tu agente ya viene preconfigurado con la plantilla de {type}. Completa estos datos y quedará listo para atender a tus clientes con la información de tu negocio.",
+      "already": "Tu agente ya tiene instrucciones de la plantilla. Si guardas aquí, se actualizan con estos datos.",
+      "customized": "Tu agente tiene instrucciones escritas a mano. Si guardas aquí, se reemplazan por la plantilla con estos datos.",
+      "progress": "{done} de {total} datos completados",
+      "required": "Obligatorio",
+      "listHint": "Uno por línea",
+      "agentNameHint": "Así se presenta con tus clientes. Si lo dejas vacío, se presenta como el asistente virtual de tu negocio.",
+      "hoursHint": "Los horarios para agendar citas se configuran en el paso siguiente.",
+      "groups": {
+        "agent": "Tu agente",
+        "business": "Tu negocio",
+        "offer": "Lo que vendes",
+        "service": "Cómo trabajas",
+        "policies": "Políticas y preguntas frecuentes",
+        "rules": "Reglas para tu agente"
+      },
+      "fields": {
+        "agent_name": {
+          "label": "Nombre de tu agente",
+          "ph": "Ej.: Sofía"
+        },
+        "tone": {
+          "label": "Tono",
+          "ph": ""
+        },
+        "emojis": {
+          "label": "Emojis",
+          "ph": ""
+        },
+        "description": {
+          "label": "¿Qué hace tu negocio?",
+          "ph": "Ej.: Somos una empresa en Santo Domingo que…"
+        },
+        "target_customers": {
+          "label": "¿A quién le vendes?",
+          "ph": "Ej.: Familias y jóvenes profesionales de Santiago"
+        },
+        "differentiators": {
+          "label": "¿Por qué te eligen?",
+          "ph": "10 años de experiencia\nGarantía de 6 meses\nAtención el mismo día"
+        },
+        "location": {
+          "label": "Dirección o ubicación",
+          "ph": "Ej.: Av. 27 de Febrero #45, Santo Domingo (o «solo en línea»)"
+        },
+        "service_area": {
+          "label": "Zonas que atienden",
+          "ph": "Ej.: Todo Santo Domingo y Santiago"
+        },
+        "opening_hours": {
+          "label": "Horario de atención",
+          "ph": "Lunes a viernes de 8:00 a. m. a 6:00 p. m.\nSábados de 9:00 a. m. a 1:00 p. m."
+        },
+        "contact_channels": {
+          "label": "Otros contactos (teléfono, web, redes)",
+          "ph": "Tel. 809-555-0000 · Instagram @minegocio · minegocio.com"
+        },
+        "offerings": {
+          "label": "Productos o servicios, con precio",
+          "ph": "Producto o servicio – RD$1,000"
+        },
+        "promotions": {
+          "label": "Promociones vigentes",
+          "ph": "2x1 los martes\n10 % de descuento pagando en efectivo"
+        },
+        "payment_methods": {
+          "label": "Formas de pago",
+          "ph": "Efectivo, transferencia y tarjeta"
+        },
+        "order_process": {
+          "label": "¿Cómo se compra o se hace un pedido?",
+          "ph": "El cliente elige, le enviamos el total y paga por transferencia. Entregamos en 24 a 48 horas."
+        },
+        "shipping": {
+          "label": "Envíos y entregas",
+          "ph": "Envío gratis en Santo Domingo desde RD$2,000. Al interior, de 1 a 3 días."
+        },
+        "cuisine": {
+          "label": "Tipo de cocina",
+          "ph": "Ej.: Comida dominicana e internacional"
+        },
+        "delivery": {
+          "label": "Delivery y para llevar",
+          "ph": "Delivery propio a 3 km y por aplicaciones. Para llevar, pidiendo por este chat."
+        },
+        "dietary": {
+          "label": "Opciones especiales",
+          "ph": "Vegetarianas, sin gluten, menú infantil"
+        },
+        "insurances": {
+          "label": "Seguros médicos que aceptan",
+          "ph": "Ej.: ARS Humano, Senasa, Universal"
+        },
+        "preparation": {
+          "label": "Indicaciones antes de la cita",
+          "ph": "Llegar 10 minutos antes con la cédula y el carnet del seguro."
+        },
+        "event_types": {
+          "label": "Tipos de eventos",
+          "ph": "Bodas, cumpleaños, quinceañeros, eventos corporativos"
+        },
+        "package_includes": {
+          "label": "Qué incluyen los paquetes",
+          "ph": "Montaje, mantelería, sonido y un mesero por cada 20 invitados."
+        },
+        "deposit_terms": {
+          "label": "Depósito y reserva de la fecha",
+          "ph": "30 % para apartar la fecha; el resto una semana antes del evento."
+        },
+        "property_types": {
+          "label": "Tipos de propiedades",
+          "ph": "Apartamentos, casas, solares y locales comerciales"
+        },
+        "requirements": {
+          "label": "Requisitos para comprar o alquilar",
+          "ph": "Alquiler: depósito de 2 meses, carta de trabajo y garante. Compra: precalificación bancaria."
+        },
+        "policies": {
+          "label": "Políticas (cambios, devoluciones, cancelaciones, garantías)",
+          "ph": "Cancelaciones con 24 horas de anticipación. Cambios en 7 días con la factura."
+        },
+        "faqs": {
+          "label": "Preguntas frecuentes, con su respuesta",
+          "ph": "¿Tienen parqueo? Sí, gratis para clientes.\n¿Dan factura con comprobante fiscal? Sí."
+        },
+        "handoff_cases": {
+          "label": "¿Cuándo debe pasar el chat a una persona?",
+          "ph": "Pedidos grandes, reclamos, precios especiales para empresas."
+        },
+        "never_do": {
+          "label": "¿Qué no debe hacer nunca?",
+          "ph": "Nunca prometer entregas el mismo día. No dar descuentos."
+        }
+      },
+      "phByType": {
+        "general": {
+          "description": "Ej.: Somos una empresa de climatización en Santo Domingo: instalamos y damos mantenimiento a aires acondicionados.",
+          "offerings": "Instalación de aire de 12,000 BTU – RD$4,500\nMantenimiento – RD$1,800"
+        },
+        "appointments": {
+          "description": "Ej.: Somos una barbería en Santiago con 10 años de experiencia.",
+          "offerings": "Corte de cabello – RD$500 (30 min)\nBarba – RD$300 (20 min)"
+        },
+        "clinic": {
+          "description": "Ej.: Centro médico con 8 especialidades en Santo Domingo Este.",
+          "offerings": "Consulta general – RD$1,500\nConsulta de pediatría – RD$2,000"
+        },
+        "restaurant": {
+          "description": "Ej.: Restaurante de comida dominicana en la Zona Colonial, ideal para familias.",
+          "offerings": "Bandera dominicana – RD$450\nMofongo de camarones – RD$750"
+        },
+        "events": {
+          "description": "Ej.: Salón de eventos en Santiago para hasta 300 invitados.",
+          "offerings": "Paquete boda – desde RD$250,000 (100 invitados)\nPaquete cumpleaños – desde RD$60,000"
+        },
+        "real_estate": {
+          "description": "Ej.: Inmobiliaria con 15 años vendiendo y alquilando en Santo Domingo y Punta Cana.",
+          "offerings": "Venta y alquiler de apartamentos\nAdministración de propiedades\nAsesoría para inversionistas"
+        },
+        "store": {
+          "description": "Ej.: Tienda en línea de ropa deportiva con entregas en todo el país.",
+          "offerings": "Tenis para correr – RD$4,200\nLeggings – RD$1,500"
+        }
+      },
       "tones": {
         "friendly": "Cercano y profesional",
         "formal": "Formal (de «usted»)",
         "casual": "Relajado y alegre"
       },
-      "extra": "¿Algo que deba saber siempre o no hacer nunca? (opcional)",
-      "extraPh": "Ej.: No hacemos envíos los domingos.",
+      "emojis": {
+        "few": "Pocos (uno por mensaje como mucho)",
+        "none": "Ninguno",
+        "some": "Con naturalidad"
+      },
+      "preview": "Ver las instrucciones de tu agente",
+      "previewHint": "Así quedan las instrucciones con lo que llevas escrito. Los datos vacíos no aparecen.",
       "autoReply": "Que el agente responda solo a los clientes en WhatsApp",
-      "editLater": "Luego puedes ajustarlo, subir documentos y preguntas frecuentes en Configuración → Agente de IA.",
-      "save": "Crear mi agente",
+      "editLater": "Luego puedes ajustarlo, subir documentos y cargar tu catálogo en Configuración → Agente de IA.",
+      "save": "Guardar mi agente",
       "saved": "Agente listo"
     },
     "hours": {
@@ -5035,7 +5197,7 @@
       "done": "(listo)"
     },
     "connected": {
-      "ready": "¡Listo! Tu agente ya puede responder por WhatsApp.",
+      "ready": "¡Listo! Tu WhatsApp ya está conectado. Ahora termina de configurar tu agente.",
       "noNumber": "WhatsApp conectado"
     },
     "cancelled": "No se completó la conexión. Puedes intentarlo de nuevo cuando quieras.",

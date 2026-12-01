@@ -7,9 +7,12 @@
 //   POST  { step: 'business', business_name, business_type }
 //           renames the account and applies the type's modules (through
 //           the plan sync, or merged into the switches with no plan).
-//         { step: 'agent', description, offerings?, location?, tone, extra? }
-//           writes the agent's prompt (buildOnboardingPrompt) and turns
-//           it on, keeping every other agent setting.
+//           With module `agent_templates`, the new type's agent template
+//           replaces the prompt while it is still an untouched template.
+//         { step: 'agent', answers: { description, agent_name?, … } }
+//           renders the business type's agent template with the answers
+//           (agent-templates.ts), saves it as the prompt and turns the
+//           agent on, keeping every other agent setting.
 //         { step: 'complete' }  marks the wizard done (also "skip").
 //   The password step has its own route: /api/onboarding/password.
 // ============================================================
@@ -18,7 +21,6 @@ import { NextResponse } from 'next/server'
 
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/super-admin/admin-client'
-import { onboardingReplyCap } from '@/lib/onboarding/agent-defaults'
 import { accountModuleEnabled } from '@/lib/modules-server'
 import { isModuleEnabled, type EnabledModules } from '@/lib/modules'
 import {
@@ -30,8 +32,12 @@ import {
 import { cleanText } from '@/lib/accounts/provision'
 import { passwordChangeFlag } from '@/lib/accounts/password-flag'
 import { clearPlanCache, isMissingSchema, syncAccountModules } from '@/lib/plans/server'
-import { parseAgentSettings, saveAgentSettings } from '@/lib/ai/agent-settings'
-import { buildOnboardingPrompt, isOnboardingTone } from '@/lib/onboarding/prompt'
+import { applyAgentTemplate, loadAgentTemplateRow } from '@/lib/onboarding/apply-template'
+import {
+  DEFAULT_TEMPLATE_ANSWERS,
+  isUntouchedTemplatePrompt,
+  parseTemplateAnswers,
+} from '@/lib/onboarding/agent-templates'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 
 function bad(code: string, status = 400) {
@@ -77,15 +83,25 @@ export async function GET() {
     const { row, migrated } = await loadAccount(accountId)
     if (!row) return bad('account_not_found', 404)
 
-    const [whatsapp, agent, authUser] = await Promise.all([
+    const [whatsapp, agent, template, authUser] = await Promise.all([
       admin.from('whatsapp_config').select('status').eq('account_id', accountId).maybeSingle(),
       admin.from('ai_configs').select('system_prompt, is_active').eq('account_id', accountId).maybeSingle(),
+      loadAgentTemplateRow(admin, accountId).catch(() => null),
       admin.auth.admin.getUserById(userId),
     ])
     const password = passwordChangeFlag(authUser.data?.user)
     const type = isBusinessType(row.business_type) ? row.business_type : null
     const modules = row.enabled_modules
     const agentRow = agent.data as { system_prompt: string | null; is_active: boolean } | null
+    // The form comes back with the owner's last answers (migration 092).
+    // A prompt that no template render explains was written by hand: the
+    // form warns that saving replaces it.
+    const stored = template?.stored ?? null
+    const answers = parseTemplateAnswers(type, stored?.answers ?? DEFAULT_TEMPLATE_ANSWERS)
+    const customized = !isUntouchedTemplatePrompt(agentRow?.system_prompt, [
+      ...(stored ? [{ type: stored.type, businessName: stored.business_name, answers: stored.answers }] : []),
+      { type, businessName: row.name },
+    ])
 
     return NextResponse.json({
       migrated,
@@ -99,6 +115,9 @@ export async function GET() {
       embedded_signup: isModuleEnabled(modules, 'whatsapp_embedded_signup'),
       agent_configured: !!agentRow?.system_prompt?.trim(),
       agent_active: !!agentRow?.is_active,
+      agent_answers: answers,
+      agent_answered: !!stored?.answers.description,
+      agent_customized: customized,
       hours_saved: hoursSaved(row.booking_settings),
       uses_agenda: usesAppointmentAgenda(type) && isModuleEnabled(modules, 'agenda'),
       restaurant: isModuleEnabled(modules, 'restaurant'),
@@ -113,7 +132,7 @@ export async function GET() {
   }
 }
 
-async function saveBusiness(accountId: string, body: Record<string, unknown>, row: AccountRow) {
+async function saveBusiness(accountId: string, userId: string, body: Record<string, unknown>, row: AccountRow) {
   const admin = supabaseAdmin()
   const name = cleanText(body.business_name)
   if (!name) return bad('business_name_required')
@@ -135,46 +154,44 @@ async function saveBusiness(accountId: string, body: Record<string, unknown>, ro
   }
   if (row.plan_id) await syncAccountModules(admin, accountId)
   clearPlanCache(accountId)
-  return NextResponse.json({ ok: true })
+
+  // The agent follows the business type while its prompt is an untouched
+  // template. Best-effort: the business step is already saved.
+  let agentTemplate: 'applied' | 'kept' | 'off' | 'failed' = 'off'
+  if (await accountModuleEnabled(admin, accountId, 'agent_templates')) {
+    const previousType = isBusinessType(row.business_type) ? row.business_type : null
+    const result = await applyAgentTemplate(admin, accountId, {
+      type,
+      businessName: name,
+      userId,
+      mode: 'auto',
+      previous: { type: previousType, businessName: row.name },
+    }).catch((err) => {
+      console.error('[onboarding] agent template failed:', err)
+      return { ok: false as const, code: 'save_failed' }
+    })
+    agentTemplate = !result.ok ? 'failed' : result.applied ? 'applied' : 'kept'
+  }
+  return NextResponse.json({ ok: true, agent_template: agentTemplate })
 }
 
 async function saveAgent(accountId: string, userId: string, body: Record<string, unknown>, row: AccountRow) {
-  const admin = supabaseAdmin()
-  const description = cleanText(body.description, 1500)
-  if (!description) return bad('description_required')
-  const tone = isOnboardingTone(body.tone) ? body.tone : 'friendly'
-  const prompt = buildOnboardingPrompt({
-    businessName: row.name,
-    businessType: isBusinessType(row.business_type) ? row.business_type : null,
-    description,
-    offerings: typeof body.offerings === 'string' ? body.offerings : '',
-    location: cleanText(body.location, 300),
-    tone,
-    extra: typeof body.extra === 'string' ? body.extra : '',
-  })
+  const type = isBusinessType(row.business_type) ? row.business_type : 'general'
+  // `answers` (current form); the old form sent the fields at the top level.
+  const raw = body.answers && typeof body.answers === 'object' ? body.answers : body
+  const answers = parseTemplateAnswers(type, raw)
+  if (!answers.description) return bad('description_required')
 
-  // Keep whatever the agent already had; only the prompt and the
-  // on-switches change. A brand-new agent is unlimited per conversation
-  // unless ONBOARDING_AI_MAX_REPLIES_PER_CONVERSATION opts in to a cap.
-  const { data: current } = await admin
-    .from('ai_configs')
-    .select('auto_reply_max_per_conversation, reply_delay_seconds, temperature')
-    .eq('account_id', accountId)
-    .maybeSingle()
-  const existing = (current ?? {}) as Record<string, unknown>
-  const settings = parseAgentSettings({
-    auto_reply_max_per_conversation: 'auto_reply_max_per_conversation' in existing
-      ? existing.auto_reply_max_per_conversation
-      : onboardingReplyCap(),
-    reply_delay_seconds: existing.reply_delay_seconds ?? 0,
-    temperature: existing.temperature ?? 0.7,
-    system_prompt: prompt,
-    is_active: true,
-    auto_reply_enabled: body.auto_reply !== false,
+  const result = await applyAgentTemplate(supabaseAdmin(), accountId, {
+    type,
+    businessName: row.name,
+    userId,
+    mode: 'answers',
+    answers,
+    autoReply: body.auto_reply !== false,
   })
-  const result = await saveAgentSettings(admin, accountId, userId, settings)
   if (!result.ok) return bad(result.code, result.code === 'migration_pending' ? 409 : 500)
-  return NextResponse.json({ ok: true, prompt })
+  return NextResponse.json({ ok: true, prompt: result.applied ? result.prompt : null })
 }
 
 async function complete(accountId: string) {
@@ -206,7 +223,7 @@ export async function POST(request: Request) {
 
     switch (body.step) {
       case 'business':
-        return saveBusiness(accountId, body, row)
+        return saveBusiness(accountId, userId, body, row)
       case 'agent':
         return saveAgent(accountId, userId, body, row)
       case 'complete':

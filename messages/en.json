@@ -202,7 +202,8 @@
     "messengerModule": "Facebook Messenger",
     "facebookCommentsModule": "Facebook: comment replies",
     "whatsappEmbeddedSignupModule": "WhatsApp: client onboarding (Embedded Signup)",
-    "onboardingModule": "Start wizard for new clients"
+    "onboardingModule": "Start wizard for new clients",
+    "agentTemplatesModule": "Automatic agent template per business type"
   },
   "Push": {
     "title": "Notifications on this device",
@@ -1421,7 +1422,8 @@
       "disconnected": "WhatsApp disconnected.",
       "errors": {
         "unknown": "Something went wrong. Try again."
-      }
+      },
+      "configureAgent": "Set up my agent"
     }
   },
   "Pipelines": {
@@ -4940,25 +4942,185 @@
     },
     "agent": {
       "title": "Your AI agent",
-      "body": "Answer these and we'll write your agent's instructions.",
-      "already": "Your agent already has instructions. Saving here replaces them.",
-      "description": "What does your business do?",
-      "descriptionPh": "E.g.: We're a barbershop in Santiago with 10 years of experience…",
-      "offerings": "Main products or services (one per line)",
-      "offeringsPh": "Haircut – RD$500\nBeard – RD$300",
-      "location": "Location",
-      "locationPh": "E.g.: 12 Main Ave, Santo Domingo (or \"online only\")",
-      "tone": "Tone",
+      "body": "Your agent already comes preconfigured with the {type} template. Fill in these details and it will be ready to serve your customers with your business's information.",
+      "already": "Your agent already has instructions from the template. Saving here updates them with these details.",
+      "customized": "Your agent has hand-written instructions. Saving here replaces them with the template and these details.",
+      "progress": "{done} of {total} details filled in",
+      "required": "Required",
+      "listHint": "One per line",
+      "agentNameHint": "This is how it introduces itself to customers. Leave it blank and it introduces itself as your business's virtual assistant.",
+      "hoursHint": "Booking hours are set in the next step.",
+      "groups": {
+        "agent": "Your agent",
+        "business": "Your business",
+        "offer": "What you sell",
+        "service": "How you work",
+        "policies": "Policies and FAQ",
+        "rules": "Rules for your agent"
+      },
+      "fields": {
+        "agent_name": {
+          "label": "Your agent's name",
+          "ph": "E.g. Sofia"
+        },
+        "tone": {
+          "label": "Tone",
+          "ph": ""
+        },
+        "emojis": {
+          "label": "Emojis",
+          "ph": ""
+        },
+        "description": {
+          "label": "What does your business do?",
+          "ph": "E.g. We are a company in Santo Domingo that…"
+        },
+        "target_customers": {
+          "label": "Who do you sell to?",
+          "ph": "E.g. Families and young professionals in Santiago"
+        },
+        "differentiators": {
+          "label": "Why do customers choose you?",
+          "ph": "10 years of experience\n6-month warranty\nSame-day service"
+        },
+        "location": {
+          "label": "Address or location",
+          "ph": "E.g. 45 27 de Febrero Ave., Santo Domingo (or \"online only\")"
+        },
+        "service_area": {
+          "label": "Areas you serve",
+          "ph": "E.g. All of Santo Domingo and Santiago"
+        },
+        "opening_hours": {
+          "label": "Opening hours",
+          "ph": "Monday to Friday, 8:00 a.m. to 6:00 p.m.\nSaturdays, 9:00 a.m. to 1:00 p.m."
+        },
+        "contact_channels": {
+          "label": "Other contacts (phone, website, social)",
+          "ph": "Tel. 809-555-0000 · Instagram @mybusiness · mybusiness.com"
+        },
+        "offerings": {
+          "label": "Products or services, with prices",
+          "ph": "Product or service – RD$1,000"
+        },
+        "promotions": {
+          "label": "Current promotions",
+          "ph": "2-for-1 on Tuesdays\n10% off when paying cash"
+        },
+        "payment_methods": {
+          "label": "Payment methods",
+          "ph": "Cash, bank transfer and card"
+        },
+        "order_process": {
+          "label": "How do customers buy or order?",
+          "ph": "The customer chooses, we send the total and they pay by transfer. Delivery in 24 to 48 hours."
+        },
+        "shipping": {
+          "label": "Shipping and delivery",
+          "ph": "Free shipping in Santo Domingo over RD$2,000. Rest of the country in 1 to 3 days."
+        },
+        "cuisine": {
+          "label": "Cuisine",
+          "ph": "E.g. Dominican and international food"
+        },
+        "delivery": {
+          "label": "Delivery and takeout",
+          "ph": "Own delivery within 3 km and through apps. Takeout by ordering in this chat."
+        },
+        "dietary": {
+          "label": "Special options",
+          "ph": "Vegetarian, gluten-free, kids' menu"
+        },
+        "insurances": {
+          "label": "Health insurance accepted",
+          "ph": "E.g. ARS Humano, Senasa, Universal"
+        },
+        "preparation": {
+          "label": "Instructions before the appointment",
+          "ph": "Arrive 10 minutes early with your ID and insurance card."
+        },
+        "event_types": {
+          "label": "Event types",
+          "ph": "Weddings, birthdays, quinceañeras, corporate events"
+        },
+        "package_includes": {
+          "label": "What the packages include",
+          "ph": "Setup, linens, sound and one waiter per 20 guests."
+        },
+        "deposit_terms": {
+          "label": "Deposit and date booking",
+          "ph": "30% to hold the date; the rest one week before the event."
+        },
+        "property_types": {
+          "label": "Property types",
+          "ph": "Apartments, houses, lots and commercial spaces"
+        },
+        "requirements": {
+          "label": "Requirements to buy or rent",
+          "ph": "Rent: 2-month deposit, employment letter and guarantor. Buy: bank pre-approval."
+        },
+        "policies": {
+          "label": "Policies (exchanges, returns, cancellations, warranties)",
+          "ph": "Cancellations 24 hours in advance. Exchanges within 7 days with the receipt."
+        },
+        "faqs": {
+          "label": "Frequently asked questions, with their answers",
+          "ph": "Is there parking? Yes, free for customers.\nDo you issue tax receipts? Yes."
+        },
+        "handoff_cases": {
+          "label": "When should it hand the chat to a person?",
+          "ph": "Large orders, complaints, special prices for companies."
+        },
+        "never_do": {
+          "label": "What must it never do?",
+          "ph": "Never promise same-day delivery. Never give discounts."
+        }
+      },
+      "phByType": {
+        "general": {
+          "description": "E.g. We are an air-conditioning company in Santo Domingo: we install and service AC units.",
+          "offerings": "12,000 BTU AC installation – RD$4,500\nMaintenance – RD$1,800"
+        },
+        "appointments": {
+          "description": "E.g. We are a barbershop in Santiago with 10 years of experience.",
+          "offerings": "Haircut – RD$500 (30 min)\nBeard – RD$300 (20 min)"
+        },
+        "clinic": {
+          "description": "E.g. Medical center with 8 specialties in Santo Domingo Este.",
+          "offerings": "General consultation – RD$1,500\nPediatrics consultation – RD$2,000"
+        },
+        "restaurant": {
+          "description": "E.g. Dominican food restaurant in the Colonial Zone, great for families.",
+          "offerings": "Bandera dominicana – RD$450\nShrimp mofongo – RD$750"
+        },
+        "events": {
+          "description": "E.g. Event hall in Santiago for up to 300 guests.",
+          "offerings": "Wedding package – from RD$250,000 (100 guests)\nBirthday package – from RD$60,000"
+        },
+        "real_estate": {
+          "description": "E.g. Real estate agency with 15 years selling and renting in Santo Domingo and Punta Cana.",
+          "offerings": "Apartment sales and rentals\nProperty management\nInvestor advice"
+        },
+        "store": {
+          "description": "E.g. Online sportswear store delivering nationwide.",
+          "offerings": "Running shoes – RD$4,200\nLeggings – RD$1,500"
+        }
+      },
       "tones": {
         "friendly": "Warm and professional",
         "formal": "Formal",
         "casual": "Relaxed and cheerful"
       },
-      "extra": "Anything it must always know or never do? (optional)",
-      "extraPh": "E.g.: We don't deliver on Sundays.",
-      "autoReply": "Let the agent answer customers on WhatsApp on its own",
-      "editLater": "You can fine-tune it later and upload documents and FAQs in Settings → AI agent.",
-      "save": "Create my agent",
+      "emojis": {
+        "few": "Few (one per message at most)",
+        "none": "None",
+        "some": "Naturally"
+      },
+      "preview": "See your agent's instructions",
+      "previewHint": "This is how the instructions look with what you've written so far. Empty details are left out.",
+      "autoReply": "Let the agent reply to customers on WhatsApp on its own",
+      "editLater": "You can adjust it later, upload documents and add your catalog in Settings → AI agent.",
+      "save": "Save my agent",
       "saved": "Agent ready"
     },
     "hours": {
@@ -5035,7 +5197,7 @@
       "done": "(done)"
     },
     "connected": {
-      "ready": "All set! Your agent can now reply on WhatsApp.",
+      "ready": "All set! Your WhatsApp is connected. Now finish setting up your agent.",
       "noNumber": "WhatsApp connected"
     },
     "cancelled": "The connection wasn't completed. You can try again whenever you want.",

@@ -7,15 +7,17 @@
 // The connect flow itself is the shared <WhatsAppConnect> (same one as
 // onboarding: src/components/whatsapp/). This card adds what only Canales
 // needs: the migration notice, the connection details (number id, mode,
-// Coexistence history sync, registration/offboard problems) and
+// Coexistence history sync, registration/offboard problems), a shortcut to
+// finish the agent ("Configurar mi agente", the green card asks for it) and
 // "Desconectar" for numbers connected through Embedded Signup.
 // ============================================================
 
+import Link from 'next/link';
 import { toast } from 'sonner';
-import { Loader2, Unplug } from 'lucide-react';
+import { Bot, Loader2, Unplug } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useWhatsAppConnect, type WhatsAppConnection } from '@/components/whatsapp/use-whatsapp-connect';
 import { WhatsAppConnect } from '@/components/whatsapp/whatsapp-connect';
@@ -81,6 +83,9 @@ export function WhatsAppEmbeddedSignup() {
   const connectedExtra = conn ? (
     <div className="space-y-3">
       <ConnectionDetails conn={conn} />
+      <Link href="/settings?tab=ai-agent" className={buttonVariants({ variant: 'default' })} data-action="configure-agent">
+        <Bot className="size-4" /> {t('configureAgent')}
+      </Link>
       {conn.mode === 'embedded' ? (
         <Button type="button" variant="outline" disabled={wa.disconnecting} onClick={() => void disconnect()}>
           {wa.disconnecting ? <Loader2 className="size-4 animate-spin" /> : <Unplug className="size-4" />}
