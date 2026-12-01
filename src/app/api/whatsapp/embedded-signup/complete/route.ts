@@ -49,13 +49,17 @@ export async function POST(request: Request) {
         phoneNumberId: result.ok ? result.phoneNumberId : s(body.phone_number_id) || null,
         businessId: s(body.business_id) || null,
         coexistence,
-        errorCode: result.ok ? null : result.error,
+        errorCode: result.ok ? null : result.metaCode ? `${result.error}:${result.metaCode}` : result.error,
         errorMessage: result.ok ? null : result.message,
       }),
     )
 
     if (!result.ok) {
-      return NextResponse.json({ error: result.error, message: result.message }, { status: result.status })
+      // The technical message stays in the session log; the browser shows its own text.
+      return NextResponse.json(
+        { error: result.error, meta_code: result.metaCode ?? null, message: result.message },
+        { status: result.status },
+      )
     }
     if (result.coexistence) {
       const { token, phoneNumberId } = result

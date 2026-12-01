@@ -7,6 +7,7 @@ vi.mock('@/lib/whatsapp/encryption', () => ({
 
 import { createFakeDb } from '@/lib/comments/fake-db'
 import {
+  coexistenceEnabled,
   completeEmbeddedSignup,
   embeddedSignupClientConfig,
   isFacebookOrigin,
@@ -139,6 +140,15 @@ describe('client config', () => {
     // Never exposes the secret.
     expect(JSON.stringify(embeddedSignupClientConfig(ENV))).not.toContain('test-secret')
   })
+
+  it('Coexistence is off unless WHATSAPP_COEXISTENCE_ENABLED is true', () => {
+    expect(coexistenceEnabled({})).toBe(false)
+    expect(coexistenceEnabled({ WHATSAPP_COEXISTENCE_ENABLED: 'false' })).toBe(false)
+    expect(coexistenceEnabled({ WHATSAPP_COEXISTENCE_ENABLED: ' true ' })).toBe(true)
+    expect(coexistenceEnabled({ WHATSAPP_COEXISTENCE_ENABLED: '1' })).toBe(true)
+    expect(embeddedSignupClientConfig(ENV).coexistenceEnabled).toBe(false)
+    expect(embeddedSignupClientConfig({ ...ENV, WHATSAPP_COEXISTENCE_ENABLED: 'true' }).coexistenceEnabled).toBe(true)
+  })
 })
 
 describe('completeEmbeddedSignup', () => {
@@ -184,11 +194,32 @@ describe('completeEmbeddedSignup', () => {
       }),
     })
     const fake = createFakeDb()
-    const res = await completeEmbeddedSignup(fake.db, input({ coexistence: true, phoneNumberId: null, pin: null }), ENV)
+    const res = await completeEmbeddedSignup(
+      fake.db,
+      input({ coexistence: true, phoneNumberId: null, pin: null }),
+      { ...ENV, WHATSAPP_COEXISTENCE_ENABLED: 'true' },
+    )
     expect(res).toMatchObject({ ok: true, phoneNumberId: PHONE, coexistence: true })
     expect(calls.some((c) => c.url.includes('/register'))).toBe(false)
     expect(calls.some((c) => c.url.endsWith('/subscribed_apps'))).toBe(true)
     expect(fake.tables.whatsapp_config[0]).toMatchObject({ is_coexistence: true, status: 'connected' })
+  })
+
+  it('refuses Coexistence while WHATSAPP_COEXISTENCE_ENABLED is off, before touching Meta', async () => {
+    const calls = mockGraph()
+    const fake = createFakeDb()
+    const res = await completeEmbeddedSignup(fake.db, input({ coexistence: true, pin: null }), ENV)
+    expect(res).toMatchObject({ ok: false, error: 'coexistence_disabled', status: 403 })
+    expect(calls).toHaveLength(0)
+    expect(fake.tables.whatsapp_config ?? []).toHaveLength(0)
+  })
+
+  it("passes Meta's error code along (200 = permissions)", async () => {
+    mockGraph({
+      [`POST /${WABA}/subscribed_apps`]: () => ({ status: 403, body: { error: { message: '(#200) Permissions error', code: 200 } } }),
+    })
+    const res = await completeEmbeddedSignup(createFakeDb().db, input(), ENV)
+    expect(res).toMatchObject({ ok: false, error: 'subscribe_failed', metaCode: 200 })
   })
 
   it('asks for the PIN before touching Meta on a new number', async () => {

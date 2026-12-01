@@ -1399,7 +1399,6 @@
       "loadFailed": "No se pudo cargar el estado de WhatsApp.",
       "retry": "Reintentar",
       "migrationPending": "Falta aplicar la migración 087 en la base de datos: la conexión funciona, pero no se guardan el modo ni el historial de sesiones.",
-      "notConfigured": "La conexión automática aún no está configurada en la plataforma (META_WA_ES_CONFIG_ID). Pídele al administrador que la active.",
       "statusConnected": "WhatsApp conectado",
       "statusDisconnected": "WhatsApp desconectado",
       "numberId": "Número {id}",
@@ -1416,41 +1415,11 @@
       },
       "registrationError": "Meta no pudo registrar el número: {message}",
       "offboarded": "Meta avisó que esta cuenta de WhatsApp se desvinculó. Vuelve a conectarla para seguir recibiendo mensajes.",
-      "paymentTitle": "Agrega un método de pago en Meta",
-      "paymentBody": "Las conversaciones de WhatsApp las cobra Meta directamente a tu cuenta. Sin un método de pago en tu cuenta de WhatsApp Business no podrás enviar plantillas ni iniciar conversaciones.",
-      "paymentManager": "Abrir WhatsApp Manager",
-      "paymentHelp": "Cómo agregar el método de pago",
-      "newNumberTitle": "Número nuevo",
-      "newNumberDesc": "Un número que no está en ninguna app de WhatsApp. Se usará solo desde este CRM.",
-      "coexistenceTitle": "Mi app WhatsApp Business",
-      "coexistenceDesc": "Sigue usando la app en tu teléfono: los chats llegan aquí y lo que respondas desde el teléfono también se ve.",
-      "coexistenceNote": "Meta te pedirá escanear un código QR desde la app WhatsApp Business (versión 2.24.17 o más reciente) y si quieres compartir el historial de chats. Cuando respondas desde el teléfono, la IA deja de contestar ese chat.",
-      "pinLabel": "PIN de verificación en dos pasos (6 dígitos)",
-      "pinHelp": "Elige un PIN de 6 dígitos y guárdalo: Meta lo pide para registrar el número.",
-      "pinInvalid": "El PIN debe tener 6 dígitos.",
-      "connect": "Conectar WhatsApp",
-      "connected": "WhatsApp conectado {number}",
-      "cancelled": "Cancelaste la conexión con Meta.",
-      "metaError": "Meta devolvió un error: {message}",
-      "noSession": "Meta no confirmó qué cuenta conectaste. Inténtalo otra vez.",
-      "sdkFailed": "No se pudo cargar la ventana de Meta. Revisa si un bloqueador la impide.",
       "manualConnected": "Este número está conectado de forma manual. Para cambiarlo usa la conexión manual de abajo.",
       "disconnect": "Desconectar WhatsApp",
       "disconnectConfirm": "¿Desconectar WhatsApp? Dejarás de recibir y enviar mensajes desde este CRM.",
       "disconnected": "WhatsApp desconectado.",
       "errors": {
-        "not_configured": "La conexión automática no está configurada en la plataforma.",
-        "invalid_input": "Faltan datos de Meta. Inténtalo otra vez.",
-        "pin_required": "Falta el PIN de 6 dígitos.",
-        "exchange_failed": "Meta no aceptó el código de conexión (vence en 5 minutos). Inténtalo otra vez.",
-        "no_phone": "La cuenta de WhatsApp Business no tiene números.",
-        "choose_phone": "La cuenta tiene varios números: conecta de nuevo y elige uno solo.",
-        "phone_taken": "Ese número ya está conectado en otra cuenta del CRM.",
-        "other_number_connected": "Esta cuenta ya tiene otro número conectado. Desconéctalo primero.",
-        "subscribe_failed": "No se pudo suscribir la app a tu cuenta de WhatsApp Business.",
-        "register_failed": "Meta no pudo registrar el número. Revisa el PIN e inténtalo otra vez.",
-        "save_failed": "No se pudo guardar la conexión.",
-        "module_disabled": "La conexión automática de WhatsApp no está activada para esta cuenta.",
         "unknown": "Algo salió mal. Inténtalo otra vez."
       }
     }
@@ -4958,12 +4927,16 @@
     },
     "whatsapp": {
       "title": "Conecta tu WhatsApp",
-      "body": "Es el canal por donde el agente atiende a tus clientes.",
-      "connected": "WhatsApp conectado.",
-      "refresh": "Ya lo conecté, revisar",
-      "manual": "Conecta tu número desde Canales → WhatsApp.",
+      "moduleOff": "Conecta tu número desde Canales → WhatsApp.",
       "open": "Abrir Canales",
-      "later": "Puedes hacerlo luego; sin WhatsApp el agente no recibe mensajes."
+      "manualLink": "¿Necesitas conectar con token? Conexión manual (avanzado)",
+      "later": "Puedes hacerlo luego desde Canales. Mientras tanto, el agente no responderá por WhatsApp.",
+      "loadFailed": "No pudimos revisar tu conexión de WhatsApp.",
+      "retry": "Reintentar",
+      "skipTitle": "¿Continuar sin WhatsApp?",
+      "skipBody": "Podrás conectarlo después desde Canales.",
+      "connectNow": "Conectar ahora",
+      "continueWithout": "Continuar sin WhatsApp"
     },
     "agent": {
       "title": "Tu agente de IA",
@@ -5016,6 +4989,80 @@
       "itemHours": "Horario guardado",
       "pending": "pendiente",
       "finish": "Ir al panel"
+    }
+  },
+  "WhatsAppConnect": {
+    "title": "Conecta tu WhatsApp",
+    "subtitle": "Tu agente de IA responderá a tus clientes por WhatsApp las 24 horas.",
+    "notConfigured": "La conexión con WhatsApp aún no está habilitada en la plataforma. Contacta a soporte.",
+    "chooseLegend": "Elige cómo conectar",
+    "options": {
+      "coexistence": {
+        "title": "Ya uso WhatsApp Business en mi celular",
+        "description": "Conecta tu número actual. Sigues usando la app en tu celular y tu historial se mantiene."
+      },
+      "new": {
+        "title": "Usar un número nuevo",
+        "description": "Un número que no esté registrado en WhatsApp. Lo verificas con un código por SMS o llamada."
+      }
+    },
+    "recommended": "Recomendado",
+    "comingSoon": "Próximamente",
+    "comingSoonNote": "Por ahora conecta un número nuevo.",
+    "pinLabel": "Crea un PIN de 6 dígitos",
+    "pinHelp": "Protege tu número en WhatsApp (verificación en dos pasos). Guárdalo: Meta lo pide si mueves el número.",
+    "pinInvalid": "Escribe un PIN de 6 dígitos para continuar.",
+    "coexistenceNote": "Meta te pedirá escanear un código QR con la app WhatsApp Business (versión 2.24.17 o más reciente) y si quieres compartir tu historial. Cuando respondas desde el celular, el agente deja de contestar ese chat.",
+    "before": {
+      "title": "Antes de empezar, ten a mano:",
+      "facebook": "Tu cuenta de Facebook (la que administra tu negocio en Meta)",
+      "number": "Acceso al número, para recibir un código de verificación",
+      "payment": "Después: agregar un método de pago en Meta para enviar plantillas"
+    },
+    "connect": "Conectar con WhatsApp",
+    "opening": "Abriendo Meta…",
+    "secureNote": "Se abrirá una ventana segura de Meta (Facebook) para autorizar la conexión. No guardamos tu contraseña.",
+    "openingHelp": "¿No ves la ventana de Meta?",
+    "openingReset": "Volver a intentarlo",
+    "processing": {
+      "title": "Conectando tu WhatsApp…",
+      "button": "Conectando…",
+      "verifying": "Verificando autorización",
+      "connecting": "Conectando tu número",
+      "activating": "Activando el agente",
+      "done": "(listo)"
+    },
+    "connected": {
+      "ready": "¡Listo! Tu agente ya puede responder por WhatsApp.",
+      "noNumber": "WhatsApp conectado"
+    },
+    "cancelled": "No se completó la conexión. Puedes intentarlo de nuevo cuando quieras.",
+    "cancelHints": {
+      "business": "Te quedaste en el paso de tu negocio en Meta. Si aún no tienes uno, puedes crearlo en ese mismo paso.",
+      "phone": "Te quedaste en el paso del número. Ten a mano el número que quieres conectar.",
+      "verification": "Te quedaste en la verificación. Ten el teléfono cerca para recibir el código por SMS o llamada.",
+      "login": "Te quedaste al iniciar sesión. Usa la cuenta de Facebook que administra tu negocio en Meta."
+    },
+    "retry": "Reintentar",
+    "errors": {
+      "popup_blocked": "Tu navegador bloqueó la ventana de Meta. Permite ventanas emergentes para este sitio y vuelve a intentarlo.",
+      "sdk_failed": "No pudimos abrir la ventana de Meta. Revisa tu conexión a internet o desactiva el bloqueador de anuncios y vuelve a intentarlo.",
+      "already_on_whatsapp": "Ese número ya está en WhatsApp. Si usas WhatsApp Business en tu celular, elige 'Ya uso WhatsApp Business'.",
+      "already_on_whatsapp_soon": "Ese número ya está en WhatsApp. Por ahora conecta un número que no esté registrado en WhatsApp.",
+      "meta_permissions": "Meta todavía no habilitó esta conexión para tu cuenta. Inténtalo más tarde o contacta a soporte.",
+      "phone_taken": "Ese número ya está conectado en otra cuenta. Si crees que es un error, contacta a soporte.",
+      "other_number_connected": "Tu cuenta ya tiene otro número de WhatsApp conectado. Desconéctalo en Canales → WhatsApp antes de conectar otro.",
+      "choose_phone": "Tu cuenta de WhatsApp Business tiene varios números. Vuelve a conectar y elige uno solo.",
+      "register_failed": "Meta no pudo activar el número. Revisa el PIN de 6 dígitos y vuelve a intentarlo.",
+      "coexistence_disabled": "La conexión con la app WhatsApp Business aún no está disponible. Por ahora conecta un número nuevo.",
+      "not_configured": "La conexión con WhatsApp aún no está habilitada en la plataforma. Contacta a soporte.",
+      "generic": "No pudimos conectar tu WhatsApp. Inténtalo de nuevo; si continúa, contacta a soporte."
+    },
+    "payment": {
+      "title": "Agrega un método de pago en Meta",
+      "body": "Meta cobra las conversaciones de WhatsApp directamente a tu cuenta. Sin un método de pago no podrás enviar plantillas ni iniciar conversaciones.",
+      "manager": "Abrir WhatsApp Manager",
+      "help": "Cómo agregar el método de pago"
     }
   }
 }

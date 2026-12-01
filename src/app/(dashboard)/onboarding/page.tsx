@@ -30,7 +30,7 @@ import { isModuleEnabled } from "@/lib/modules";
 import { BUSINESS_TYPES, type BusinessType } from "@/lib/accounts/business-types";
 import { passwordChangeFlag } from "@/lib/accounts/password-flag";
 import { ONBOARDING_TONES, type OnboardingTone } from "@/lib/onboarding/prompt";
-import { WhatsAppEmbeddedSignup } from "@/components/channels/whatsapp-embedded-signup";
+import { OnboardingWhatsAppStep } from "@/components/onboarding/whatsapp-step";
 import { BusinessHoursSettings } from "@/components/agenda/business-hours-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -148,6 +148,8 @@ export default function OnboardingPage() {
     }
   };
 
+  const refreshStatus = useCallback(() => void load(), [load]);
+
   const next = () => setIndex((i) => Math.min(i + 1, steps.length - 1));
   const back = () => setIndex((i) => Math.max(i - 1, 0));
 
@@ -229,7 +231,16 @@ export default function OnboardingPage() {
             }}
           />
         )}
-        {step === "whatsapp" && <WhatsAppStep status={status} onRefresh={load} />}
+        {step === "whatsapp" && (
+          <OnboardingWhatsAppStep
+            embeddedSignup={status.embedded_signup}
+            alreadyConnected={status.whatsapp_connected}
+            backDisabled={index === 0}
+            onBack={back}
+            onNext={next}
+            onConnected={refreshStatus}
+          />
+        )}
         {step === "agent" && (
           <AgentStep
             status={status}
@@ -247,7 +258,7 @@ export default function OnboardingPage() {
         {step === "team" && <TeamStep />}
         {step === "done" && <DoneStep status={status} busy={busy} onFinish={() => void finish()} />}
 
-        {step !== "done" && step !== "business" && step !== "agent" && step !== "password" && (
+        {step !== "done" && step !== "business" && step !== "agent" && step !== "password" && step !== "whatsapp" && (
           <div className="mt-6 flex justify-between gap-2">
             <Button variant="outline" onClick={back} disabled={index === 0}>
               <ArrowLeft className="size-4" /> {t("back")}
@@ -395,33 +406,6 @@ function BusinessStep({
           {busy && <Loader2 className="size-4 animate-spin" />} {t("save")} <ArrowRight className="size-4" />
         </Button>
       </div>
-    </div>
-  );
-}
-
-function WhatsAppStep({ status, onRefresh }: { status: Status; onRefresh: () => Promise<void> }) {
-  const t = useTranslations("Onboarding.whatsapp");
-  return (
-    <div>
-      <StepHead title={t("title")} body={t("body")} />
-      {status.whatsapp_connected ? (
-        <DoneChip label={t("connected")} />
-      ) : status.embedded_signup ? (
-        <div className="space-y-3">
-          <WhatsAppEmbeddedSignup />
-          <Button variant="outline" size="sm" onClick={() => void onRefresh()}>
-            {t("refresh")}
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">{t("manual")}</p>
-          <Link href="/channels?tab=whatsapp" className={buttonVariants({ variant: "outline" })}>
-            {t("open")}
-          </Link>
-        </div>
-      )}
-      <p className="mt-4 text-xs text-muted-foreground">{t("later")}</p>
     </div>
   );
 }

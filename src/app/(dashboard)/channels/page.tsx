@@ -25,15 +25,23 @@ import { isModuleEnabled } from '@/lib/modules';
 type ChannelTab = 'whatsapp' | 'instagram' | 'facebook' | 'web' | 'telegram';
 type WebTab = 'widget' | 'form';
 
-function tabFromUrl(): { tab: ChannelTab | null; web: WebTab | null } {
-  if (typeof window === 'undefined') return { tab: null, web: null };
+interface RequestedTab {
+  tab: ChannelTab | null;
+  web: WebTab | null;
+  /** `?tab=whatsapp&manual=1` opens "Conexión manual (avanzado)" (link from onboarding). */
+  manual: boolean;
+}
+
+function tabFromUrl(): RequestedTab {
+  if (typeof window === 'undefined') return { tab: null, web: null, manual: false };
   const p = new URLSearchParams(window.location.search);
-  if (p.has('instagram')) return { tab: 'instagram', web: null };
-  if (p.has('messenger')) return { tab: 'facebook', web: null };
+  if (p.has('instagram')) return { tab: 'instagram', web: null, manual: false };
+  if (p.has('messenger')) return { tab: 'facebook', web: null, manual: false };
   const raw = p.get('tab');
-  if (raw === 'widget' || raw === 'form') return { tab: 'web', web: raw };
+  if (raw === 'widget' || raw === 'form') return { tab: 'web', web: raw, manual: false };
   const tabs: ChannelTab[] = ['whatsapp', 'instagram', 'facebook', 'web', 'telegram'];
-  return { tab: tabs.includes(raw as ChannelTab) ? (raw as ChannelTab) : null, web: null };
+  const tab = tabs.includes(raw as ChannelTab) ? (raw as ChannelTab) : null;
+  return { tab, web: null, manual: tab === 'whatsapp' && p.get('manual') === '1' };
 }
 
 export default function ChannelsPage() {
@@ -55,7 +63,7 @@ export default function ChannelsPage() {
     return list;
   }, [instagramModule, messengerModule, telegramModule]);
 
-  const [requested, setRequested] = useState<{ tab: ChannelTab | null; web: WebTab | null }>({ tab: null, web: null });
+  const [requested, setRequested] = useState<RequestedTab>({ tab: null, web: null, manual: false });
   const [tab, setTab] = useState<ChannelTab>('whatsapp');
   const [webTab, setWebTab] = useState<WebTab>('widget');
 
@@ -137,7 +145,7 @@ export default function ChannelsPage() {
               <section className="max-w-2xl">
                 <WhatsAppEmbeddedSignup />
               </section>
-              <details className="max-w-3xl rounded-lg border border-border p-4">
+              <details open={requested.manual} className="max-w-3xl rounded-lg border border-border p-4">
                 <summary className="cursor-pointer text-sm font-medium text-foreground">
                   {t('whatsappManual')}
                 </summary>
