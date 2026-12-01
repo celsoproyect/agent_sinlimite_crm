@@ -25,6 +25,8 @@ import {
   Circle,
   CreditCard,
   ExternalLink,
+  Eye,
+  EyeOff,
   Info,
   Loader2,
   MessageSquareText,
@@ -185,17 +187,13 @@ export function WhatsAppConnectView(props: WhatsAppConnectViewProps) {
       {option === 'new' && (
         <div className="space-y-1.5">
           <Label htmlFor={pinId}>{t('pinLabel')}</Label>
-          <Input
+          <PinInput
             id={pinId}
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={6}
             value={props.pin}
             disabled={busy}
-            aria-invalid={props.pinError || undefined}
-            aria-describedby={`${pinId}-help`}
-            onChange={(e) => props.onPinChange(e.target.value)}
-            className="max-w-40 tracking-widest"
+            invalid={props.pinError}
+            describedBy={`${pinId}-help`}
+            onChange={props.onPinChange}
           />
           <p id={`${pinId}-help`} className={cn('text-xs', props.pinError ? 'text-destructive' : 'text-muted-foreground')}>
             {props.pinError ? t('pinInvalid') : t('pinHelp')}
@@ -230,6 +228,59 @@ export function WhatsAppConnectView(props: WhatsAppConnectViewProps) {
         onConnect={props.onConnect}
         onReset={props.onRetry}
       />
+    </div>
+  );
+}
+
+/** 6-digit PIN, hidden by default, with a show/hide toggle. */
+export function PinInput({
+  id,
+  value,
+  disabled,
+  invalid,
+  describedBy,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  disabled: boolean;
+  invalid: boolean;
+  describedBy: string;
+  onChange: (pin: string) => void;
+}) {
+  const t = useTranslations('WhatsAppConnect');
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative max-w-44">
+      <Input
+        id={id}
+        type={visible ? 'text' : 'password'}
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
+        maxLength={6}
+        value={value}
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        onChange={(e) => onChange(e.target.value)}
+        className="pr-10 tracking-widest"
+        data-field="pin"
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        disabled={disabled}
+        aria-label={visible ? t('pinHide') : t('pinShow')}
+        aria-pressed={visible}
+        aria-controls={id}
+        data-action="toggle-pin"
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+      >
+        {visible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+      </button>
     </div>
   );
 }

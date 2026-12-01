@@ -81,6 +81,7 @@ export type SessionLogEvent =
   | 'option_chosen'
   | 'connect_clicked'
   | 'popup_blocked'
+  | 'meta_incomplete'
   | 'skipped'
 
 /** Our own UI events (funnel metrics), as opposed to Meta's. */
@@ -89,6 +90,7 @@ export const UI_SESSION_EVENTS: ReadonlySet<SessionLogEvent> = new Set([
   'option_chosen',
   'connect_clicked',
   'popup_blocked',
+  'meta_incomplete',
   'skipped',
 ])
 export const SIGNUP_SURFACES = ['onboarding', 'channels'] as const

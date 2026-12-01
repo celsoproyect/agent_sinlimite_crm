@@ -5012,6 +5012,8 @@
     "pinLabel": "Crea un PIN de 6 dígitos",
     "pinHelp": "Protege tu número en WhatsApp (verificación en dos pasos). Guárdalo: Meta lo pide si mueves el número.",
     "pinInvalid": "Escribe un PIN de 6 dígitos para continuar.",
+    "pinShow": "Mostrar PIN",
+    "pinHide": "Ocultar PIN",
     "coexistenceNote": "Meta te pedirá escanear un código QR con la app WhatsApp Business (versión 2.24.17 o más reciente) y si quieres compartir tu historial. Cuando respondas desde el celular, el agente deja de contestar ese chat.",
     "before": {
       "title": "Antes de empezar, ten a mano:",
@@ -5056,6 +5058,7 @@
       "register_failed": "Meta no pudo activar el número. Revisa el PIN de 6 dígitos y vuelve a intentarlo.",
       "coexistence_disabled": "La conexión con la app WhatsApp Business aún no está disponible. Por ahora conecta un número nuevo.",
       "not_configured": "La conexión con WhatsApp aún no está habilitada en la plataforma. Contacta a soporte.",
+      "meta_incomplete": "Meta no completó la conexión de WhatsApp. Si te aparece 'Continuar con tu configuración anterior', elige 'Editar configuración' y completa todos los pasos.",
       "generic": "No pudimos conectar tu WhatsApp. Inténtalo de nuevo; si continúa, contacta a soporte."
     },
     "payment": {

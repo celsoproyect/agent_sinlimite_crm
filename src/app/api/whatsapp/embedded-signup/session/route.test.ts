@@ -56,10 +56,10 @@ describe('POST /api/whatsapp/embedded-signup/session', () => {
   })
 
   it('accepts every UI event and drops an unknown surface', async () => {
-    for (const event of ['step_viewed', 'connect_clicked', 'popup_blocked', 'skipped']) {
+    for (const event of ['step_viewed', 'connect_clicked', 'popup_blocked', 'meta_incomplete', 'skipped']) {
       expect((await post({ event, surface: 'somewhere' })).status).toBe(200)
     }
-    expect(logged.map((r) => r.event)).toEqual(['step_viewed', 'connect_clicked', 'popup_blocked', 'skipped'])
+    expect(logged.map((r) => r.event)).toEqual(['step_viewed', 'connect_clicked', 'popup_blocked', 'meta_incomplete', 'skipped'])
     expect(logged.every((r) => r.currentStep === null && r.coexistence === false)).toBe(true)
   })
 

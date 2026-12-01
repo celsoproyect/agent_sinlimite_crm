@@ -9,7 +9,9 @@ import {
   isValidPin,
   looksLikePopupBlocked,
   nextOption,
+  outcomeAfterCode,
   POPUP_BLOCKED_MS,
+  sanitizePin,
 } from './signup-ui'
 
 describe('initialOption / connectOptions (WHATSAPP_COEXISTENCE_ENABLED)', () => {
@@ -125,5 +127,39 @@ describe('formatPhoneNumber / isValidPin', () => {
     expect(isValidPin('123456')).toBe(true)
     expect(isValidPin('12345')).toBe(false)
     expect(isValidPin('12345a')).toBe(false)
+  })
+})
+
+describe('outcomeAfterCode (FB.login gave a code)', () => {
+  it('a code without FINISH is "Meta no completó la conexión", never the generic error', () => {
+    expect(outcomeAfterCode(null)).toEqual({ kind: 'error', failure: 'meta_incomplete' })
+  })
+
+  it('goes on to /complete only with FINISH', () => {
+    expect(outcomeAfterCode({ kind: 'finish' })).toEqual({ kind: 'finish' })
+    expect(outcomeAfterCode({ kind: 'finish_coexistence' })).toEqual({ kind: 'finish' })
+  })
+
+  it("keeps Meta's own cancel and error", () => {
+    expect(outcomeAfterCode({ kind: 'cancel', currentStep: 'PHONE_NUMBER_VERIFICATION' })).toEqual({
+      kind: 'cancelled',
+      hint: 'verification',
+    })
+    expect(outcomeAfterCode({ kind: 'error', errorCode: 200, errorMessage: 'Permissions error' })).toEqual({
+      kind: 'error',
+      failure: 'meta_permissions',
+    })
+    expect(outcomeAfterCode({ kind: 'error', errorCode: '1', errorMessage: 'boom' })).toEqual({
+      kind: 'error',
+      failure: 'generic',
+    })
+  })
+})
+
+describe('sanitizePin', () => {
+  it('keeps digits only, at most 6', () => {
+    expect(sanitizePin('12a3 45')).toBe('12345')
+    expect(sanitizePin('12345678')).toBe('123456')
+    expect(sanitizePin('abc')).toBe('')
   })
 })

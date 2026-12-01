@@ -23,6 +23,7 @@ export type FailureKind =
   | 'register_failed'
   | 'coexistence_disabled'
   | 'not_configured'
+  | 'meta_incomplete'
   | 'generic'
 
 export const FAILURE_KINDS: readonly FailureKind[] = [
@@ -36,6 +37,7 @@ export const FAILURE_KINDS: readonly FailureKind[] = [
   'register_failed',
   'coexistence_disabled',
   'not_configured',
+  'meta_incomplete',
   'generic',
 ]
 
@@ -151,4 +153,34 @@ export function formatPhoneNumber(display: string | null | undefined): string | 
     .replace(/\s+/g, ' ')
     .trim()
   return spaced.startsWith('+') ? spaced : `+${spaced}`
+}
+
+/**
+ * What to do once FB.login answered with a code, given the last Meta
+ * session event: go on to /complete only with FINISH. A code with no FINISH
+ * (typically "Continuar con tu configuración anterior" skipped the steps)
+ * is `meta_incomplete`, never the generic error.
+ */
+export type CodeOutcome =
+  | { kind: 'finish' }
+  | { kind: 'cancelled'; hint: CancelHint | null }
+  | { kind: 'error'; failure: FailureKind }
+
+export function outcomeAfterCode(
+  event:
+    | { kind: 'finish' }
+    | { kind: 'finish_coexistence' }
+    | { kind: 'cancel'; currentStep?: string | null }
+    | { kind: 'error'; errorCode?: string | number | null; errorMessage?: string | null }
+    | null,
+): CodeOutcome {
+  if (!event) return { kind: 'error', failure: 'meta_incomplete' }
+  if (event.kind === 'finish' || event.kind === 'finish_coexistence') return { kind: 'finish' }
+  if (event.kind === 'cancel') return { kind: 'cancelled', hint: cancelHint(event.currentStep) }
+  return { kind: 'error', failure: classifyFailure({ metaCode: event.errorCode, message: event.errorMessage }) }
+}
+
+/** What the PIN field keeps of what was typed or pasted: digits only, at most 6. */
+export function sanitizePin(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 6)
 }
