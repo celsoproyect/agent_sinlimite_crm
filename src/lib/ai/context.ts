@@ -68,7 +68,12 @@ export async function buildConversationContext(
 
   const imageIdx = new Set(
     rows
-      .map((r, i) => (r.content_type === 'image' && r.media_url ? i : -1))
+      // Only the customer's pictures are shown to the model. Our own sends
+      // (catalog cards, property photos) are known to it by their caption,
+      // and an old catalog image in a format the provider refuses (SVG
+      // placeholders) used to fail the whole reply once the agent read the
+      // full conversation.
+      .map((r, i) => (r.content_type === 'image' && r.media_url && r.sender_type === 'customer' ? i : -1))
       .filter((i) => i >= 0)
       .slice(-MAX_RESOLVED_IMAGES),
   )
@@ -173,6 +178,7 @@ async function resolveRow(
 
     case 'image':
       if (!row.media_url) return caption ? { role, content: caption } : null
+      if (role === 'assistant') return { role, content: placeholderWithCaption('[imagen enviada]', caption) }
       if (!resolveImage) return { role, content: placeholderWithCaption('[imagen anterior]', caption) }
       return { role, content: await buildImageParts(db, accountId, row.media_url, caption) }
 
@@ -205,6 +211,25 @@ async function resolveRow(
   }
 }
 
+/** The only image formats OpenAI and Anthropic accept; anything else
+ *  (SVG, HEIC, TIFF...) makes the provider refuse the whole request. */
+export const VISION_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp'])
+const VISION_IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
+const UNSUPPORTED_IMAGE_TEXT = '[el cliente envió una imagen en un formato que no se puede ver]'
+
+/** A public image URL the model can read: a known image extension, or none
+ *  at all (the provider's own check and the retry in generate.ts cover it). */
+export function isVisionImageUrl(url: string): boolean {
+  let path: string
+  try {
+    path = new URL(url).pathname
+  } catch {
+    return false
+  }
+  const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase()
+  return !ext || VISION_IMAGE_EXTENSIONS.has(ext)
+}
+
 function placeholderWithCaption(placeholder: string, caption: string | null): string {
   return caption ? `${placeholder} ${caption}` : placeholder
 }
@@ -219,6 +244,10 @@ async function buildImageParts(
   if (caption) parts.push({ type: 'text', text: caption })
 
   if (!isProxiedMediaUrl(mediaUrl)) {
+    if (!isVisionImageUrl(mediaUrl)) {
+      parts.push({ type: 'text', text: UNSUPPORTED_IMAGE_TEXT })
+      return parts
+    }
     parts.push({ type: 'image', url: mediaUrl })
     return parts
   }
@@ -226,6 +255,10 @@ async function buildImageParts(
   const bytes = await resolveMediaBytes(db, accountId, mediaUrl)
   if (!bytes) {
     parts.push({ type: 'text', text: '[el cliente envió una imagen que no se pudo cargar]' })
+    return parts
+  }
+  if (!VISION_IMAGE_TYPES.has(bytes.contentType.split(';')[0].trim().toLowerCase())) {
+    parts.push({ type: 'text', text: UNSUPPORTED_IMAGE_TEXT })
     return parts
   }
   const base64 = bytes.buffer.toString('base64')

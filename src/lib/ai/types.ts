@@ -309,10 +309,14 @@ export interface GenerateResult {
 export class AiError extends Error {
   readonly code: string
   readonly status: number
-  constructor(message: string, opts: { code?: string; status?: number } = {}) {
+  /** The provider's own HTTP status, when the provider answered (400 =
+   *  it refused the request itself, e.g. an image format it can't read). */
+  readonly upstreamStatus?: number
+  constructor(message: string, opts: { code?: string; status?: number; upstreamStatus?: number } = {}) {
     super(message)
     this.name = 'AiError'
     this.code = opts.code ?? 'ai_error'
     this.status = opts.status ?? 502
+    this.upstreamStatus = opts.upstreamStatus
   }
 }

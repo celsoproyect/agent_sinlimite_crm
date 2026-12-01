@@ -417,6 +417,40 @@ describe('generateReply — Anthropic', () => {
 })
 
 describe('generateReply — image content translation', () => {
+  it('retries once without images when the provider refuses the request (400)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        errResponse(400, { error: { message: 'You uploaded an unsupported image. Please make sure your image is valid.' } }),
+      )
+      .mockResolvedValueOnce(okResponse({ choices: [{ message: { content: 'Claro, te ayudo.' } }] }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const out = await generateReply({
+      config: config({ provider: 'openai', model: 'gpt-4o' }),
+      systemPrompt: 'sys',
+      messages: [
+        { role: 'user', content: [{ type: 'image', url: 'https://example.com/x.svg' }] },
+        { role: 'user', content: 'hola' },
+      ],
+    })
+
+    expect(out.text).toBe('Claro, te ayudo.')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const retryBody = JSON.stringify(JSON.parse(fetchMock.mock.calls[1][1].body).messages)
+    expect(retryBody).not.toContain('image_url')
+    expect(retryBody).toContain('[imagen que no se pudo mostrar]')
+  })
+
+  it('does not retry a 400 when there are no images', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(errResponse(400, { error: { message: 'bad request' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      generateReply({ config: config(), systemPrompt: 'sys', messages: [{ role: 'user', content: 'hola' }] }),
+    ).rejects.toBeInstanceOf(AiError)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('sends an image_url block for a vision-capable OpenAI model', async () => {
     const fetchMock = vi
       .fn()

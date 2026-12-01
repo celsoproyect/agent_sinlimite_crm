@@ -163,18 +163,28 @@ export async function generateReply(args: GenerateArgs): Promise<GenerateResult>
     sentiment?: AiSentiment
     qualification?: Qualification
   }
-  switch (config.provider) {
-    case 'openai':
-      result = await generateOpenAi(providerArgs)
-      break
-    case 'anthropic':
-      result = await generateAnthropic(providerArgs)
-      break
-    default:
-      throw new AiError(`Unsupported AI provider: ${config.provider}`, {
-        code: 'unsupported_provider',
-        status: 400,
-      })
+  const callProvider = (args: typeof providerArgs) => {
+    switch (config.provider) {
+      case 'openai':
+        return generateOpenAi(args)
+      case 'anthropic':
+        return generateAnthropic(args)
+      default:
+        throw new AiError(`Unsupported AI provider: ${config.provider}`, {
+          code: 'unsupported_provider',
+          status: 400,
+        })
+    }
+  }
+  try {
+    result = await callProvider(providerArgs)
+  } catch (err) {
+    // The provider refused the request itself (400) and the history has
+    // pictures: one it can't read (format, dead link) must never leave the
+    // customer without an answer. Retry once with the pictures as text.
+    if (!(err instanceof AiError) || err.upstreamStatus !== 400 || !hasImages(messages)) throw err
+    console.warn('[ai generate] provider refused the request with images; retrying without them:', err.message)
+    result = await callProvider({ ...providerArgs, messages: withoutImages(messages) })
   }
 
   return parseGeneration(
@@ -189,6 +199,24 @@ export async function generateReply(args: GenerateArgs): Promise<GenerateResult>
     result.sentiment,
     result.leadValue,
     result.qualification,
+  )
+}
+
+function hasImages(messages: ChatMessage[]): boolean {
+  return messages.some((m) => typeof m.content !== 'string' && m.content.some((p) => p.type === 'image'))
+}
+
+/** The same turns with every image part replaced by a short text. */
+export function withoutImages(messages: ChatMessage[]): ChatMessage[] {
+  return messages.map((m) =>
+    typeof m.content === 'string'
+      ? m
+      : {
+          ...m,
+          content: m.content.map((p) =>
+            p.type === 'image' ? { type: 'text' as const, text: '[imagen que no se pudo mostrar]' } : p,
+          ),
+        },
   )
 }
 

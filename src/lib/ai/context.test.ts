@@ -172,6 +172,56 @@ describe('buildConversationContext — images', () => {
     expect(out[3].content).toEqual([{ type: 'image', url: 'https://chat-media.example.com/photo-3.jpg' }])
     expect(out[4].content).toEqual([{ type: 'image', url: 'https://chat-media.example.com/photo-4.jpg' }])
   })
+
+  it('never sends our own images (catalog cards) to the model, only their caption', async () => {
+    const rows = [
+      {
+        sender_type: 'customer',
+        content_text: 'gracias',
+        content_type: 'text',
+      },
+      {
+        sender_type: 'bot',
+        content_text: 'Limpieza facial',
+        content_type: 'image',
+        media_url: 'https://placehold.co/800x600?text=Limpieza+Facial',
+      },
+    ]
+    const out = await buildConversationContext(fakeDb(rows), 'conv-1', opts)
+    expect(out[0]).toEqual({ role: 'assistant', content: '[imagen enviada] Limpieza facial' })
+    expect(resolveMediaBytesMock).not.toHaveBeenCalled()
+  })
+
+  it('bot images do not take the slots of the customer images', async () => {
+    const rows = [
+      { sender_type: 'bot', content_text: null, content_type: 'image', media_url: 'https://x.example.com/b1.png' },
+      { sender_type: 'bot', content_text: null, content_type: 'image', media_url: 'https://x.example.com/b2.png' },
+      { sender_type: 'bot', content_text: null, content_type: 'image', media_url: 'https://x.example.com/b3.png' },
+      { sender_type: 'customer', content_text: null, content_type: 'image', media_url: 'https://x.example.com/c.jpg' },
+    ]
+    const out = await buildConversationContext(fakeDb(rows), 'conv-1', opts)
+    expect(out[0].content).toEqual([{ type: 'image', url: 'https://x.example.com/c.jpg' }])
+  })
+
+  it('an SVG (or other unsupported format) becomes text instead of failing the reply', async () => {
+    const rows = [
+      { sender_type: 'customer', content_text: null, content_type: 'image', media_url: 'https://x.example.com/logo.svg' },
+    ]
+    const out = await buildConversationContext(fakeDb(rows), 'conv-1', opts)
+    expect(out[0].content).toEqual([
+      { type: 'text', text: '[el cliente envió una imagen en un formato que no se puede ver]' },
+    ])
+
+    resolveMediaBytesMock.mockResolvedValue({ buffer: Buffer.from('<svg/>'), contentType: 'image/svg+xml' })
+    const proxied = await buildConversationContext(
+      fakeDb([{ sender_type: 'customer', content_text: null, content_type: 'image', media_url: '/api/whatsapp/media/abc' }]),
+      'conv-1',
+      opts,
+    )
+    expect(proxied[0].content).toEqual([
+      { type: 'text', text: '[el cliente envió una imagen en un formato que no se puede ver]' },
+    ])
+  })
 })
 
 describe('buildConversationContext — audio', () => {
