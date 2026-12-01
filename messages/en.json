@@ -1399,7 +1399,6 @@
       "loadFailed": "Couldn't load the WhatsApp status.",
       "retry": "Retry",
       "migrationPending": "Migration 087 is not applied yet: the connection works, but the mode and the session log are not saved.",
-      "notConfigured": "Automatic connection is not configured on the platform yet (META_WA_ES_CONFIG_ID). Ask the administrator to enable it.",
       "statusConnected": "WhatsApp connected",
       "statusDisconnected": "WhatsApp disconnected",
       "numberId": "Number {id}",
@@ -1416,41 +1415,11 @@
       },
       "registrationError": "Meta couldn't register the number: {message}",
       "offboarded": "Meta reported that this WhatsApp account was unlinked. Connect it again to keep receiving messages.",
-      "paymentTitle": "Add a payment method in Meta",
-      "paymentBody": "Meta bills WhatsApp conversations directly to your account. Without a payment method on your WhatsApp Business account you can't send templates or start conversations.",
-      "paymentManager": "Open WhatsApp Manager",
-      "paymentHelp": "How to add the payment method",
-      "newNumberTitle": "New number",
-      "newNumberDesc": "A number that is not on any WhatsApp app. It will be used only from this CRM.",
-      "coexistenceTitle": "My WhatsApp Business app",
-      "coexistenceDesc": "Keep using the app on your phone: chats arrive here, and what you answer from the phone shows up too.",
-      "coexistenceNote": "Meta will ask you to scan a QR code from the WhatsApp Business app (version 2.24.17 or later) and whether to share your chat history. When you answer from the phone, the AI stops replying in that chat.",
-      "pinLabel": "Two-step verification PIN (6 digits)",
-      "pinHelp": "Choose a 6-digit PIN and keep it: Meta needs it to register the number.",
-      "pinInvalid": "The PIN must have 6 digits.",
-      "connect": "Connect WhatsApp",
-      "connected": "WhatsApp connected {number}",
-      "cancelled": "You cancelled the connection with Meta.",
-      "metaError": "Meta returned an error: {message}",
-      "noSession": "Meta didn't confirm which account you connected. Try again.",
-      "sdkFailed": "Couldn't load Meta's window. Check whether a blocker is stopping it.",
       "manualConnected": "This number is connected manually. To change it, use the manual connection below.",
       "disconnect": "Disconnect WhatsApp",
       "disconnectConfirm": "Disconnect WhatsApp? You will stop receiving and sending messages from this CRM.",
       "disconnected": "WhatsApp disconnected.",
       "errors": {
-        "not_configured": "Automatic connection is not configured on the platform.",
-        "invalid_input": "Meta data is missing. Try again.",
-        "pin_required": "The 6-digit PIN is missing.",
-        "exchange_failed": "Meta didn't accept the connection code (it expires in 5 minutes). Try again.",
-        "no_phone": "The WhatsApp Business account has no numbers.",
-        "choose_phone": "The account has several numbers: connect again and pick only one.",
-        "phone_taken": "That number is already connected to another CRM account.",
-        "other_number_connected": "This account already has another number connected. Disconnect it first.",
-        "subscribe_failed": "Couldn't subscribe the app to your WhatsApp Business account.",
-        "register_failed": "Meta couldn't register the number. Check the PIN and try again.",
-        "save_failed": "Couldn't save the connection.",
-        "module_disabled": "Automatic WhatsApp connection is not enabled for this account.",
         "unknown": "Something went wrong. Try again."
       }
     }
@@ -4958,12 +4927,16 @@
     },
     "whatsapp": {
       "title": "Connect your WhatsApp",
-      "body": "It's the channel where the agent answers your customers.",
-      "connected": "WhatsApp connected.",
-      "refresh": "I connected it, check",
-      "manual": "Connect your number from Channels → WhatsApp.",
+      "moduleOff": "Connect your number from Channels → WhatsApp.",
       "open": "Open Channels",
-      "later": "You can do it later; without WhatsApp the agent gets no messages."
+      "manualLink": "Need to connect with a token? Manual connection (advanced)",
+      "later": "You can do this later from Channels. Until then, the agent won't reply on WhatsApp.",
+      "loadFailed": "We couldn't check your WhatsApp connection.",
+      "retry": "Try again",
+      "skipTitle": "Continue without WhatsApp?",
+      "skipBody": "You can connect it later from Channels.",
+      "connectNow": "Connect now",
+      "continueWithout": "Continue without WhatsApp"
     },
     "agent": {
       "title": "Your AI agent",
@@ -5016,6 +4989,80 @@
       "itemHours": "Hours saved",
       "pending": "pending",
       "finish": "Go to the dashboard"
+    }
+  },
+  "WhatsAppConnect": {
+    "title": "Connect your WhatsApp",
+    "subtitle": "Your AI agent will reply to your customers on WhatsApp 24/7.",
+    "notConfigured": "The WhatsApp connection isn't enabled on the platform yet. Contact support.",
+    "chooseLegend": "Choose how to connect",
+    "options": {
+      "coexistence": {
+        "title": "I already use WhatsApp Business on my phone",
+        "description": "Connect your current number. Keep using the app on your phone and keep your chat history."
+      },
+      "new": {
+        "title": "Use a new number",
+        "description": "A number not registered on WhatsApp. You'll verify it with an SMS or call code."
+      }
+    },
+    "recommended": "Recommended",
+    "comingSoon": "Coming soon",
+    "comingSoonNote": "For now, connect a new number.",
+    "pinLabel": "Create a 6-digit PIN",
+    "pinHelp": "It protects your number on WhatsApp (two-step verification). Keep it: Meta asks for it if you move the number.",
+    "pinInvalid": "Enter a 6-digit PIN to continue.",
+    "coexistenceNote": "Meta will ask you to scan a QR code with the WhatsApp Business app (version 2.24.17 or later) and whether to share your history. When you reply from your phone, the agent stops answering that chat.",
+    "before": {
+      "title": "Before you start, have at hand:",
+      "facebook": "Your Facebook account (the one that manages your business on Meta)",
+      "number": "Access to the number, to receive a verification code",
+      "payment": "Afterwards: add a payment method in Meta to send templates"
+    },
+    "connect": "Connect with WhatsApp",
+    "opening": "Opening Meta…",
+    "secureNote": "A secure Meta (Facebook) window will open to authorize the connection. We never store your password.",
+    "openingHelp": "Don't see Meta's window?",
+    "openingReset": "Try again",
+    "processing": {
+      "title": "Connecting your WhatsApp…",
+      "button": "Connecting…",
+      "verifying": "Verifying authorization",
+      "connecting": "Connecting your number",
+      "activating": "Activating the agent",
+      "done": "(done)"
+    },
+    "connected": {
+      "ready": "All set! Your agent can now reply on WhatsApp.",
+      "noNumber": "WhatsApp connected"
+    },
+    "cancelled": "The connection wasn't completed. You can try again whenever you want.",
+    "cancelHints": {
+      "business": "You stopped at your business step in Meta. If you don't have one yet, you can create it in that same step.",
+      "phone": "You stopped at the number step. Have the number you want to connect at hand.",
+      "verification": "You stopped at verification. Keep the phone nearby to receive the SMS or call code.",
+      "login": "You stopped at sign-in. Use the Facebook account that manages your business on Meta."
+    },
+    "retry": "Try again",
+    "errors": {
+      "popup_blocked": "Your browser blocked Meta's window. Allow pop-ups for this site and try again.",
+      "sdk_failed": "We couldn't open Meta's window. Check your internet connection or turn off your ad blocker and try again.",
+      "already_on_whatsapp": "That number is already on WhatsApp. If you use WhatsApp Business on your phone, choose 'I already use WhatsApp Business'.",
+      "already_on_whatsapp_soon": "That number is already on WhatsApp. For now, connect a number that isn't registered on WhatsApp.",
+      "meta_permissions": "Meta hasn't enabled this connection for your account yet. Try again later or contact support.",
+      "phone_taken": "That number is already connected to another account. If you think this is a mistake, contact support.",
+      "other_number_connected": "Your account already has another WhatsApp number connected. Disconnect it in Channels → WhatsApp before connecting another.",
+      "choose_phone": "Your WhatsApp Business account has several numbers. Connect again and pick only one.",
+      "register_failed": "Meta couldn't activate the number. Check the 6-digit PIN and try again.",
+      "coexistence_disabled": "Connecting through the WhatsApp Business app isn't available yet. For now, connect a new number.",
+      "not_configured": "The WhatsApp connection isn't enabled on the platform yet. Contact support.",
+      "generic": "We couldn't connect your WhatsApp. Try again; if it keeps happening, contact support."
+    },
+    "payment": {
+      "title": "Add a payment method in Meta",
+      "body": "Meta bills WhatsApp conversations directly to your account. Without a payment method you can't send templates or start conversations.",
+      "manager": "Open WhatsApp Manager",
+      "help": "How to add the payment method"
     }
   }
 }
