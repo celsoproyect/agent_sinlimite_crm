@@ -2,15 +2,23 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { accountModuleEnabled } from '@/lib/modules-server'
-import { logSignupSession, type SessionLogEvent } from '@/lib/whatsapp/embedded-signup'
+import {
+  logSignupSession,
+  SIGNUP_SURFACES,
+  UI_SESSION_EVENTS,
+  type SessionLogEvent,
+} from '@/lib/whatsapp/embedded-signup'
 
-const BROWSER_EVENTS: ReadonlySet<SessionLogEvent> = new Set(['finish', 'finish_coexistence', 'cancel', 'error'])
+const META_EVENTS: ReadonlySet<SessionLogEvent> = new Set(['finish', 'finish_coexistence', 'cancel', 'error'])
 
 const s = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null)
 
 // POST /api/whatsapp/embedded-signup/session — the browser reports the
 // WA_EMBEDDED_SIGNUP event Meta posted (already parsed client side with
-// parseSignupMessage). Logged for support; never fails the flow.
+// parseSignupMessage), or one of our own funnel events (UI_SESSION_EVENTS:
+// step viewed, option chosen, connect clicked, popup blocked, skipped),
+// which carry only the surface and the option, never personal data.
+// Logged for support and metrics; never fails the flow.
 export async function POST(request: Request) {
   try {
     const { supabase, accountId, userId } = await requireRole('admin')
@@ -19,8 +27,19 @@ export async function POST(request: Request) {
     }
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
     const event = body?.event as SessionLogEvent | undefined
-    if (!event || !BROWSER_EVENTS.has(event)) {
+    if (!event || !(META_EVENTS.has(event) || UI_SESSION_EVENTS.has(event))) {
       return NextResponse.json({ error: 'invalid_event' }, { status: 400 })
+    }
+    if (UI_SESSION_EVENTS.has(event)) {
+      const surface = SIGNUP_SURFACES.find((v) => v === body?.surface) ?? null
+      const logged = await logSignupSession(supabaseAdmin(), {
+        accountId,
+        userId,
+        event,
+        coexistence: body?.option === 'coexistence',
+        currentStep: surface,
+      })
+      return NextResponse.json({ logged })
     }
     const logged = await logSignupSession(supabaseAdmin(), {
       accountId,

@@ -36,6 +36,7 @@ export function embeddedSignupClientConfig(env: Env = process.env): {
   appId: string | null
   configId: string | null
   graphVersion: string
+  coexistenceEnabled: boolean
 } {
   const appId = whatsappAppId(env) ?? null
   const configId = env.META_WA_ES_CONFIG_ID?.trim() || null
@@ -44,7 +45,17 @@ export function embeddedSignupClientConfig(env: Env = process.env): {
     appId,
     configId,
     graphVersion: whatsappGraphVersion(env),
+    coexistenceEnabled: coexistenceEnabled(env),
   }
+}
+
+/**
+ * WHATSAPP_COEXISTENCE_ENABLED (default off): whether a number that stays on
+ * the WhatsApp Business app may be connected. Off = the option shows as
+ * "Próximamente" and /complete refuses it.
+ */
+export function coexistenceEnabled(env: Env = process.env): boolean {
+  return /^(1|true|yes|on)$/i.test(env.WHATSAPP_COEXISTENCE_ENABLED?.trim() ?? '')
 }
 
 // Session events posted by Meta's popup live in embedded-signup-events.ts
@@ -56,12 +67,32 @@ export { isFacebookOrigin, parseSignupMessage, type SignupEvent } from './embedd
 // ------------------------------------------------------------
 
 export type SessionLogEvent =
+  // Meta's WA_EMBEDDED_SIGNUP events, as the browser received them.
   | 'finish'
   | 'finish_coexistence'
   | 'cancel'
   | 'error'
+  // The server's result of /complete.
   | 'completed'
   | 'failed'
+  // Funnel metrics from our own UI (no personal data: `current_step` holds
+  // the surface, onboarding|channels, and `coexistence` the option).
+  | 'step_viewed'
+  | 'option_chosen'
+  | 'connect_clicked'
+  | 'popup_blocked'
+  | 'skipped'
+
+/** Our own UI events (funnel metrics), as opposed to Meta's. */
+export const UI_SESSION_EVENTS: ReadonlySet<SessionLogEvent> = new Set([
+  'step_viewed',
+  'option_chosen',
+  'connect_clicked',
+  'popup_blocked',
+  'skipped',
+])
+export const SIGNUP_SURFACES = ['onboarding', 'channels'] as const
+export type SignupSurface = (typeof SIGNUP_SURFACES)[number]
 
 export interface SessionLogRow {
   accountId: string
@@ -249,6 +280,7 @@ export type CompleteSignupErrorCode =
   | 'subscribe_failed'
   | 'register_failed'
   | 'save_failed'
+  | 'coexistence_disabled'
 
 export type CompleteSignupResult =
   | {
@@ -261,13 +293,28 @@ export type CompleteSignupResult =
       /** Plain token, only for the caller's after() sync; never sent to the browser. */
       token: string
     }
-  | { ok: false; status: number; error: CompleteSignupErrorCode; message: string }
+  | {
+      ok: false
+      status: number
+      error: CompleteSignupErrorCode
+      /** Technical detail for logs; the browser shows its own human text. */
+      message: string
+      /** Meta's Graph error code when the failure came from Meta (e.g. 200 = permissions). */
+      metaCode?: number | null
+    }
 
 const ID_RE = /^\d{5,25}$/
 
-function fail(status: number, error: CompleteSignupErrorCode, message: string): CompleteSignupResult {
-  return { ok: false, status, error, message }
+function fail(
+  status: number,
+  error: CompleteSignupErrorCode,
+  message: string,
+  metaCode: number | null = null,
+): CompleteSignupResult {
+  return { ok: false, status, error, message, metaCode }
 }
+
+const metaCodeOf = (err: unknown): number | null => (err instanceof MetaGraphError ? err.code : null)
 
 function isMissingColumn(error: { code?: string } | null | undefined): boolean {
   return error?.code === '42703' || error?.code === 'PGRST204'
@@ -285,6 +332,9 @@ export async function completeEmbeddedSignup(
   if (!embeddedSignupClientConfig(env).configured) {
     return fail(503, 'not_configured', 'Embedded Signup is not configured on the server.')
   }
+  if (input.coexistence && !coexistenceEnabled(env)) {
+    return fail(403, 'coexistence_disabled', 'Coexistence is not enabled (WHATSAPP_COEXISTENCE_ENABLED).')
+  }
   const code = input.code?.trim()
   const wabaId = input.wabaId?.trim()
   const requestedPhone = input.phoneNumberId?.trim() || null
@@ -301,7 +351,7 @@ export async function completeEmbeddedSignup(
   try {
     token = await exchangeSignupCode(code, env)
   } catch (err) {
-    return fail(502, 'exchange_failed', err instanceof Error ? err.message : 'Code exchange failed')
+    return fail(502, 'exchange_failed', err instanceof Error ? err.message : 'Code exchange failed', metaCodeOf(err))
   }
 
   // 2. Which number. Coexistence only reports the WABA.
@@ -309,7 +359,7 @@ export async function completeEmbeddedSignup(
   try {
     phones = await listWabaPhones(wabaId, token, env)
   } catch (err) {
-    return fail(502, 'no_phone', err instanceof Error ? err.message : 'Could not read the WABA numbers')
+    return fail(502, 'no_phone', err instanceof Error ? err.message : 'Could not read the WABA numbers', metaCodeOf(err))
   }
   let phone: WabaPhone | undefined
   if (requestedPhone) phone = phones.find((p) => p.id === requestedPhone)
@@ -354,17 +404,19 @@ export async function completeEmbeddedSignup(
   try {
     await subscribeAppToWaba(wabaId, token, env)
   } catch (err) {
-    return fail(502, 'subscribe_failed', err instanceof Error ? err.message : 'Subscribing the app failed')
+    return fail(502, 'subscribe_failed', err instanceof Error ? err.message : 'Subscribing the app failed', metaCodeOf(err))
   }
 
   // 5. Register only a new number. A Coexistence number is already live
   //    on the WhatsApp Business app; /register would take it off.
   let registrationError: string | null = null
+  let registrationCode: number | null = null
   if (!input.coexistence && pin) {
     try {
       await registerNumber(phone.id, token, pin, env)
     } catch (err) {
       registrationError = err instanceof Error ? err.message : 'Registration failed'
+      registrationCode = metaCodeOf(err)
     }
   }
 
@@ -407,7 +459,7 @@ export async function completeEmbeddedSignup(
     return fail(500, 'save_failed', 'Could not save the connection.')
   }
 
-  if (registrationError) return fail(502, 'register_failed', registrationError)
+  if (registrationError) return fail(502, 'register_failed', registrationError, registrationCode)
 
   return {
     ok: true,
