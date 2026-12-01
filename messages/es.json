@@ -142,7 +142,8 @@
     "noAccount": "¿No tienes una cuenta?",
     "createAccount": "Crear cuenta",
     "emailConfirmed": "Correo confirmado. Ya puedes iniciar sesión.",
-    "startTrial": "Empieza tu prueba gratis"
+    "startTrial": "Empieza tu prueba gratis",
+    "callbackFailed": "No pudimos validar el enlace del correo. Inicia sesión o pide un enlace nuevo."
   },
   "Sidebar": {
     "sectionOperations": "Operaciones",
@@ -4198,7 +4199,12 @@
     "createAccount": "Crear cuenta",
     "acceptLegal": "Al crear tu cuenta aceptas los <terms>Términos de uso</terms> y la <privacy>Política de privacidad</privacy> de {owner}.",
     "haveAccount": "¿Ya tienes una cuenta?",
-    "signIn": "Iniciar sesión"
+    "signIn": "Iniciar sesión",
+    "resetChecking": "Verificando el enlace…",
+    "resetLinkTitle": "Este enlace ya no sirve",
+    "resetLinkExpired": "El enlace para cambiar tu contraseña venció o ya se usó. Cada enlace sirve una sola vez y por tiempo limitado. Pide uno nuevo y usa el correo más reciente.",
+    "resetLinkInvalid": "No pudimos validar el enlace para cambiar tu contraseña. Pide uno nuevo y ábrelo desde el correo más reciente.",
+    "requestNewLink": "Pedir un enlace nuevo"
   },
   "SupportMode": {
     "banner": "Modo soporte: estás en la cuenta de {name}.",

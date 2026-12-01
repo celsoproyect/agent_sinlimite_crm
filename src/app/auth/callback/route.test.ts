@@ -46,4 +46,37 @@ describe('GET /auth/callback', () => {
     const res = await GET(internal('/auth/callback?code=abc&next=//evil.com'))
     expect(res.headers.get('location')).toBe('https://app.example.com/dashboard')
   })
+  it('a recovery code that fails here goes to /reset-password with the reason', async () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.com'
+    exchange.mockResolvedValue({ error: { message: 'invalid flow state', code: 'bad_code_verifier' } })
+    const res = await GET(internal('/auth/callback?code=abc&next=/reset-password'))
+    expect(res.headers.get('location')).toBe('https://app.example.com/reset-password?error=link')
+  })
+
+  it('an expired recovery link says so', async () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.com'
+    const res = await GET(internal('/auth/callback?next=/reset-password&error=access_denied&error_code=otp_expired'))
+    expect(res.headers.get('location')).toBe('https://app.example.com/reset-password?error=expired')
+    expect(exchange).not.toHaveBeenCalled()
+  })
+
+  it('an implicit-flow recovery (no code) goes on to /reset-password, where the fragment is read', async () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.com'
+    const res = await GET(internal('/auth/callback?next=/reset-password'))
+    expect(res.headers.get('location')).toBe('https://app.example.com/reset-password')
+  })
+
+  it('a recovery code that works lands on /reset-password', async () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.com'
+    exchange.mockResolvedValue({ error: null })
+    const res = await GET(internal('/auth/callback?code=abc&next=/reset-password'))
+    expect(res.headers.get('location')).toBe('https://app.example.com/reset-password')
+  })
+
+  it('other failed links still go to /login with the error', async () => {
+    process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.com'
+    exchange.mockResolvedValue({ error: { message: 'x' } })
+    const res = await GET(internal('/auth/callback?code=abc&next=/dashboard'))
+    expect(res.headers.get('location')).toBe('https://app.example.com/login?error=auth_callback_failed')
+  })
 })

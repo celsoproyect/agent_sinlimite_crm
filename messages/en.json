@@ -142,7 +142,8 @@
     "noAccount": "Don't have an account?",
     "createAccount": "Create account",
     "emailConfirmed": "Email confirmed. You can sign in now.",
-    "startTrial": "Start your free trial"
+    "startTrial": "Start your free trial",
+    "callbackFailed": "We couldn't validate the email link. Sign in or request a new link."
   },
   "Sidebar": {
     "sectionOperations": "Operations",
@@ -4198,7 +4199,12 @@
     "createAccount": "Create account",
     "acceptLegal": "By creating your account you accept the <terms>Terms of use</terms> and the <privacy>Privacy policy</privacy> of {owner}.",
     "haveAccount": "Already have an account?",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "resetChecking": "Checking the link…",
+    "resetLinkTitle": "This link no longer works",
+    "resetLinkExpired": "The link to change your password expired or was already used. Each link works once and for a limited time. Request a new one and use the most recent email.",
+    "resetLinkInvalid": "We couldn't validate the link to change your password. Request a new one and open it from the most recent email.",
+    "requestNewLink": "Request a new link"
   },
   "SupportMode": {
     "banner": "Support mode: you are in {name}'s account.",

@@ -42,6 +42,8 @@ function LoginPageInner() {
   // Set by /auth/callback when a signup confirmation link was opened in
   // another browser: the email is confirmed, the person signs in here.
   const confirmed = searchParams.get("confirmed") === "1";
+  // Set by /auth/callback when an email link couldn't make a session.
+  const callbackFailed = searchParams.get("error") === "auth_callback_failed";
   const t = useTranslations("LoginPage");
   const tErr = useTranslations("AuthErrors");
   const { companyName, logoUrl, logoLightUrl } = useBranding();
@@ -130,6 +132,11 @@ function LoginPageInner() {
               <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-foreground">
                 <CheckCircle className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>{t("emailConfirmed")}</span>
+              </div>
+            )}
+            {callbackFailed && !error && (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
+                {t("callbackFailed")}
               </div>
             )}
             {error && (
