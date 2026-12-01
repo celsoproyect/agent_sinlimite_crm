@@ -84,6 +84,29 @@ describe('WhatsAppConnectView: initial state', () => {
     expect(html).toMatch(/tabindex="0"[^>]*data-option="new"/)
   })
 
+  it('PIN is hidden, numeric, max 6, with a show/hide button', () => {
+    const html = text(render({ pin: '123456' }))
+    const input = html.match(/<input[^>]*data-field="pin"[^>]*>/)?.[0] ?? ''
+    expect(input).toContain('type="password"')
+    expect(input).toContain('inputMode="numeric"')
+    expect(input).toContain('maxLength="6"')
+    expect(input).toContain('pattern="[0-9]*"')
+    expect(input).toContain('autoComplete="off"')
+    const toggle = html.match(/<button[^>]*data-action="toggle-pin"[^>]*>/)?.[0] ?? ''
+    expect(toggle).toContain('type="button"')
+    expect(toggle).toContain(`aria-label="${wa.pinShow}"`)
+    expect(toggle).toContain('aria-pressed="false"')
+    expect(toggle).toMatch(/aria-controls="[^"]+"/)
+    expect(wa.pinShow).toBe('Mostrar PIN')
+    expect(wa.pinHide).toBe('Ocultar PIN')
+  })
+
+  it('no PIN field for "Ya uso WhatsApp Business"', () => {
+    const html = render({ coexistenceEnabled: true, option: 'coexistence' })
+    expect(html).not.toContain('data-field="pin"')
+    expect(html).not.toContain('data-action="toggle-pin"')
+  })
+
   it('PIN error is announced on the field', () => {
     const html = text(render({ pinError: true }))
     expect(html).toContain('aria-invalid="true"')
@@ -137,6 +160,17 @@ describe('WhatsAppConnectView: states', () => {
     expect(text(render({ phase: 'error', failure: 'already_on_whatsapp', coexistenceEnabled: false }))).toContain(
       wa.errors.already_on_whatsapp_soon,
     )
+  })
+
+  it('Meta gave a code without FINISH: its own message with "Reintentar", not the generic one', () => {
+    const html = text(render({ phase: 'error', failure: 'meta_incomplete' }))
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('data-error="meta_incomplete"')
+    expect(html).toContain(
+      "Meta no completó la conexión de WhatsApp. Si te aparece 'Continuar con tu configuración anterior', elige 'Editar configuración' y completa todos los pasos.",
+    )
+    expect(html).not.toContain(wa.errors.generic)
+    expect(html).toContain(wa.retry)
   })
 
   it('Meta code 200 and the generic error, each with "Reintentar"', () => {

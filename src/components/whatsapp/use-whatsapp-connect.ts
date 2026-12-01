@@ -26,6 +26,8 @@ import {
   initialOption,
   isValidPin,
   looksLikePopupBlocked,
+  outcomeAfterCode,
+  sanitizePin,
   type CancelHint,
   type ConnectOption,
   type ConnectPhase,
@@ -63,7 +65,7 @@ export interface ConnectedNumber {
   verifiedName: string | null;
 }
 
-type UiEvent = 'step_viewed' | 'option_chosen' | 'connect_clicked' | 'popup_blocked' | 'skipped';
+type UiEvent = 'step_viewed' | 'option_chosen' | 'connect_clicked' | 'popup_blocked' | 'meta_incomplete' | 'skipped';
 
 interface FbLoginResponse {
   authResponse?: { code?: string } | null;
@@ -247,16 +249,23 @@ export function useWhatsAppConnect(surface: ConnectSurface) {
     go('processing');
     setProcessingStep(0);
     const ev = await waitForFinish();
-    if (!ev || ev.kind === 'cancel' || ev.kind === 'error') {
-      if (!ev) console.warn('[whatsapp] Meta returned a code but no FINISH event');
-      if (ev?.kind === 'cancel') {
-        setCancelHint(hintForStep(ev.currentStep));
-        go('cancelled');
-      } else {
-        fail(ev?.kind === 'error' ? classifyFailure({ metaCode: ev.errorCode, message: ev.errorMessage }) : 'generic');
-      }
+    const outcome = outcomeAfterCode(ev);
+    if (outcome.kind === 'cancelled') {
+      setCancelHint(outcome.hint);
+      go('cancelled');
       return;
     }
+    if (outcome.kind === 'error') {
+      if (!ev) {
+        // Usually Meta's "Continuar con tu configuración anterior": a code
+        // but none of the steps, so there is no WABA/number to connect.
+        console.warn('[whatsapp] Meta returned a code but no FINISH event');
+        track('meta_incomplete', chosen);
+      }
+      fail(outcome.failure);
+      return;
+    }
+    if (ev?.kind !== 'finish' && ev?.kind !== 'finish_coexistence') return; // narrowed by outcomeAfterCode
     setProcessingStep(1);
     try {
       const res = await fetch('/api/whatsapp/embedded-signup/complete', {
@@ -364,7 +373,7 @@ export function useWhatsAppConnect(surface: ConnectSurface) {
   };
 
   const setPin = (value: string) => {
-    setPinState(value.replace(/\D/g, '').slice(0, 6));
+    setPinState(sanitizePin(value));
     setPinError(false);
   };
 
