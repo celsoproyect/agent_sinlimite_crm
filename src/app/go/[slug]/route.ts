@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { publicBaseUrl } from '@/lib/accounts/base-url'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { accountModuleEnabled } from '@/lib/modules-server'
 import { loadInstagramConnection } from '@/lib/instagram/connection'
@@ -17,7 +18,8 @@ const BOT_RE = /bot|crawler|spider|preview|facebookexternalhit|whatsapp|telegram
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const home = new URL('/', request.url)
+  // Public URL, not the container's internal origin behind the proxy.
+  const home = new URL('/', publicBaseUrl(request))
   if (!/^[a-z0-9]{4,16}$/.test(slug)) return NextResponse.redirect(home, 302)
   const db = supabaseAdmin()
   const { data: link } = await db
